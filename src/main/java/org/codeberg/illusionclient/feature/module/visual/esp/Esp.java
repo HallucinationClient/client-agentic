@@ -12,6 +12,7 @@ import org.codeberg.illusionclient.feature.config.api.Check;
 import org.codeberg.illusionclient.feature.config.api.ColorPicker;
 import org.codeberg.illusionclient.feature.config.api.Combo;
 import org.codeberg.illusionclient.feature.config.api.Requires;
+import org.codeberg.illusionclient.feature.config.api.Slider;
 import org.codeberg.illusionclient.feature.module.api.Category;
 import org.codeberg.illusionclient.feature.module.api.Description;
 import org.codeberg.illusionclient.feature.module.api.Module;
@@ -54,11 +55,23 @@ public class Esp extends Module {
 	@ColorPicker("Tag color")
 	public Color tagColor = new Color(0x55FF55);
 
+	@Description("Draws the faces of the 3D box.")
+	@Requires("box")
+	@Requires(value = "mode", is = "3D")
+	@Check("Faces")
+	public boolean faces = true;
+
 	@Description("Draws the edges of the 3D box.")
 	@Requires("box")
 	@Requires(value = "mode", is = "3D")
 	@Check("Outline")
 	public boolean outline = false;
+
+	@Description("Thickness of the edges of the 3D box.")
+	@Requires("box")
+	@Requires(value = "mode", is = "3D")
+	@Slider(value = "Outline width", min = 1.0F, max = 10.0F)
+	public float outlineWidth = 2.0F;
 
 	@Description("Also draws invisible players.")
 	@Check("Invisibles")
@@ -105,8 +118,8 @@ public class Esp extends Module {
 			if (flat) renderer.add(player, box);
 			else if (this.box) {
 				int color = boxColor(player);
-				renderer.box3D(box, color);
-				if (outline) renderer.outline3D(box, color, 2.0F);
+				if (faces) renderer.box3D(box, color);
+				if (outline) renderer.outline3D(box, color, outlineWidth);
 			}
 		}
 		renderer.end3D();

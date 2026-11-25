@@ -66,9 +66,10 @@ import org.codeberg.illusionclient.feature.module.player.Refill;
 import org.codeberg.illusionclient.feature.module.profiles.CreateProfile;
 import org.codeberg.illusionclient.feature.module.profiles.GenerateProfile;
 import org.codeberg.illusionclient.feature.module.visual.AntiDebuff;
+import org.codeberg.illusionclient.feature.module.visual.bedesp.BedEsp;
 import org.codeberg.illusionclient.feature.module.visual.Bedplates;
 import org.codeberg.illusionclient.feature.module.visual.Chams;
-import org.codeberg.illusionclient.feature.module.visual.chestesp.ChestEsp;
+import org.codeberg.illusionclient.feature.module.visual.containeresp.ContainerEsp;
 import org.codeberg.illusionclient.feature.module.visual.esp.Esp;
 import org.codeberg.illusionclient.feature.module.visual.Indicators;
 import org.codeberg.illusionclient.feature.module.visual.itemesp.ItemEsp;
@@ -151,9 +152,10 @@ public final class ModuleManager {
 			new NoFall(),
 			new Refill(),
 			new AntiDebuff(),
+			new BedEsp(),
 			new Bedplates(),
 			new Chams(),
-			new ChestEsp(),
+			new ContainerEsp(),
 			new Esp(),
 			new Indicators(),
 			new ItemEsp(),
