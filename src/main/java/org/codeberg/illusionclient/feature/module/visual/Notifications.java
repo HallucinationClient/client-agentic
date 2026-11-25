@@ -17,10 +17,13 @@ import org.codeberg.illusionclient.feature.module.client.ClickGuiModule;
 import org.codeberg.illusionclient.feature.module.profiles.CreateProfile;
 import org.codeberg.illusionclient.feature.module.profiles.ProfileModule;
 import org.codeberg.illusionclient.feature.module.tags.TagModule;
-import org.codeberg.illusionclient.feature.ui.Draw;
 import org.codeberg.illusionclient.util.HiddenLayer;
 
 import java.util.List;
+
+import static org.codeberg.illusionclient.feature.ui.Ui.CANVAS;
+import static org.codeberg.illusionclient.feature.ui.Ui.LABEL;
+import static org.codeberg.illusionclient.feature.ui.Ui.colors;
 
 @ModuleInfo(name = "Notifications", category = Category.VISUAL)
 @Description("Shows a popup in the corner when something happens, like a module being toggled or a profile being loaded.")
@@ -36,11 +39,11 @@ public class Notifications extends Module {
 	private final List<Entry> entries = new ObjectArrayList<>();
 
 	@Description("Notifies when a module is turned on or off.")
-	@Check("Module Toggles")
+	@Check("Module toggles")
 	public boolean moduleToggles = true;
 
 	@Description("Notifies when a profile is loaded.")
-	@Check("Profile Loads")
+	@Check("Profile loads")
 	public boolean profileLoads = true;
 
 	@Description("How long each notification stays, in seconds.")
@@ -62,7 +65,7 @@ public class Notifications extends Module {
 
 	public static void toggled(Module module) {
 		if (module instanceof ClickGuiModule || module instanceof CreateProfile || module instanceof ProfileModule || module instanceof TagModule || !IllusionClient.MODULES.get(Notifications.class).moduleToggles) return;
-		post(module.name + (module.isEnabled() ? " enabled" : " disabled"));
+		post(module.label() + (module.isEnabled() ? " enabled" : " disabled"));
 	}
 
 	public static void profileLoaded(String name) {
@@ -82,17 +85,16 @@ public class Notifications extends Module {
 		if (entries.isEmpty()) return;
 		HiddenLayer.begin();
 
-		Draw.accent();
 		boolean left = position.endsWith("Left");
 		boolean top = position.startsWith("Top");
 		int screenWidth = event.window().getWidth();
-		int height = Math.round(Draw.textHeight()) + PADDING * 2;
+		int height = Math.round(CANVAS.textHeight(LABEL)) + PADDING * 2;
 		int corner = top ? GAP : event.window().getHeight() - GAP - height;
 		float offset = 0.0F;
 
 		for (int i = entries.size() - 1; i >= 0; i--) {
 			Entry entry = entries.get(i);
-			int width = PADDING * 3 + DOT + Draw.width(entry.text);
+			int width = PADDING * 3 + DOT + CANVAS.width(entry.text, LABEL);
 			long age = now - entry.posted;
 			float progress = Math.clamp(Math.min(age, lifetime - age) / (float) SLIDE_MS, 0.0F, 1.0F);
 			float shown = 1.0F - (1.0F - progress) * (1.0F - progress) * (1.0F - progress);
@@ -100,12 +102,12 @@ public class Notifications extends Module {
 			int x = left ? slide - width : screenWidth - slide;
 			int y = Math.round(top ? corner + offset : corner - offset);
 
-			Draw.rounded(x, y, width, height, RADIUS, Draw.TOOLTIP_INK);
-			Draw.rounded(x + PADDING, y + (height - DOT) / 2, DOT, DOT, DOT / 2.0F, Draw.PRIMARY);
-			Draw.text(entry.text, x + PADDING * 2 + DOT, Draw.textY(y, height), Draw.TEXT);
+			CANVAS.rounded(x, y, width, height, RADIUS, colors().tooltip());
+			CANVAS.rounded(x + PADDING, y + (height - DOT) / 2, DOT, DOT, DOT / 2.0F, colors().primary());
+			CANVAS.text(entry.text, x + PADDING * 2 + DOT, CANVAS.textY(y, height, LABEL), colors().text(), LABEL);
 			offset += (height + GAP) * shown;
 		}
-		Draw.flush();
+		CANVAS.flush();
 
 		GlStateManager.enableBlend();
 		HiddenLayer.end();

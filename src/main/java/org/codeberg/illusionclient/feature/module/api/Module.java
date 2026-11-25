@@ -3,6 +3,7 @@ package org.codeberg.illusionclient.feature.module.api;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import org.codeberg.illusionclient.IllusionClient;
 import org.codeberg.illusionclient.feature.config.api.Option;
+import org.codeberg.illusionclient.feature.module.client.ClickGuiModule;
 import org.codeberg.illusionclient.feature.module.visual.Notifications;
 import org.lwjgl.input.Keyboard;
 
@@ -20,7 +21,7 @@ public abstract class Module {
 	public final boolean toggleable;
 	public final Description description;
 	public final ObsHidden obsHidden = getClass().getAnnotation(ObsHidden.class);
-	public final List<Option> options = new ObjectArrayList<>();
+	private final boolean customName;
 
 	private int bind;
 	private int namedBind;
@@ -28,6 +29,10 @@ public abstract class Module {
 	private boolean hold;
 	private boolean enabled;
 	private int detailsVersion;
+	private List<Option> options;
+	private List<Object> parts;
+	private Modes modes;
+	private Mode<?> active;
 
 	public Module() {
 		this(null, null);
@@ -38,6 +43,7 @@ public abstract class Module {
 		if (info == null) throw new IllegalStateException(getClass().getName() + " is missing @ModuleInfo");
 
 		this.name = name == null ? info.name() : name;
+		this.customName = name != null;
 		this.key = key == null ? getClass().getSimpleName() : key;
 		this.category = info.category();
 		this.aliases = List.of(info.aliases());
@@ -45,16 +51,98 @@ public abstract class Module {
 		this.bindable = info.bindable();
 		this.toggleable = info.toggleable();
 		this.bind = info.bind();
+	}
 
-		for (Class<?> type = getClass(); type != Module.class; type = type.getSuperclass()) {
+	public final List<Option> options() {
+		if (options == null) {
+			List<Option> found = new ObjectArrayList<>();
+			if (modes != null) {
+				link(found, modes, null);
+				for (Mode<?> each : modes.list) link(found, each, each);
+			}
+			link(found, this, null);
+			options = found;
+		}
+		return options;
+	}
+
+	private void link(List<Option> found, Object owner, Mode<?> mode) {
+		Option previous = modes == null || found.isEmpty() ? null : found.getFirst();
+		for (Option option : collect(owner, new ObjectArrayList<>())) {
+			if (mode != null) option.require(found.getFirst(), mode.name);
+			option.link(found, previous);
+			found.add(option);
+			previous = option;
+		}
+	}
+
+	private List<Option> collect(Object owner, List<Option> out) {
+		for (Class<?> type = owner.getClass(); type != Module.class && type != Object.class; type = type.getSuperclass()) {
 			for (Field field : type.getDeclaredFields()) {
-				Option option = Option.of(this, field);
-				if (option == null) continue;
+				Object part = part(owner, field);
+				if (part != null) {
+					collect(part, out);
+					continue;
+				}
 
-				option.link(options);
-				options.add(option);
+				Option option = Option.of(this, owner, field);
+				if (option != null) out.add(option);
 			}
 		}
+		return out;
+	}
+
+	private static Object part(Object owner, Field field) {
+		if (field.getType() != Rotation.class && field.getType() != Clicker.class && field.getType() != SlotSelector.class) return null;
+		try {
+			field.setAccessible(true);
+			return field.get(owner);
+		} catch (IllegalAccessException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	private List<Object> parts() {
+		if (parts == null) {
+			List<Object> found = new ObjectArrayList<>();
+			for (Class<?> type = getClass(); type != Module.class; type = type.getSuperclass()) {
+				for (Field field : type.getDeclaredFields()) {
+					Object part = part(this, field);
+					if (part != null && !(part instanceof SlotSelector)) found.add(part);
+				}
+			}
+			parts = found;
+		}
+		return parts;
+	}
+
+	protected final void modes(Mode<?>... modes) {
+		this.modes = new Modes(modes);
+	}
+
+	protected final Mode<?> mode() {
+		return modes.active();
+	}
+
+	public final void syncMode() {
+		if (enabled && active != modes.active()) {
+			disableMode();
+			enableMode();
+		}
+	}
+
+	private void enableMode() {
+		if (modes == null) return;
+		active = modes.active();
+		IllusionClient.BUS.subscribe(active);
+		active.onEnable();
+	}
+
+	private void disableMode() {
+		if (active == null) return;
+		IllusionClient.BUS.unsubscribe(active);
+		active.onDisable();
+		active = null;
 	}
 
 	protected static int ticks(float ms) {
@@ -71,6 +159,10 @@ public abstract class Module {
 
 	public static int mouseBind(int button) {
 		return button - 100;
+	}
+
+	public final String label() {
+		return customName ? name : IllusionClient.MODULES.get(ClickGuiModule.class).moduleLabel(name);
 	}
 
 	public final int getBind() {
@@ -110,9 +202,13 @@ public abstract class Module {
 
 		if (enabled) {
 			IllusionClient.BUS.subscribe(this);
+			parts().forEach(IllusionClient.BUS::subscribe);
 			onEnable();
+			enableMode();
 		} else {
 			IllusionClient.BUS.unsubscribe(this);
+			parts().forEach(IllusionClient.BUS::unsubscribe);
+			disableMode();
 			onDisable();
 		}
 	}
@@ -127,7 +223,7 @@ public abstract class Module {
 	}
 
 	public String details() {
-		return null;
+		return modes == null ? null : modes.mode;
 	}
 
 	public final int detailsVersion() {

@@ -16,7 +16,10 @@ public final class InputManager {
 	private final GameOptions options = minecraft.options;
 
 	public boolean held(KeyBinding key) {
-		if (minecraft.screen != null) return false;
+		return minecraft.screen == null && down(key);
+	}
+
+	public static boolean down(KeyBinding key) {
 		int code = key.getKeyCode();
 		return code < 0 ? Mouse.isButtonDown(code + 100) : code > 0 && Keyboard.isKeyDown(code);
 	}

@@ -1,37 +1,34 @@
 # Unreleased - 2026-??-??
 
-- Added combat modules: Auto Block, Lag Range, Combat Jump, Hit Select, Sprint Reset, Kill Aura, Criticals, Knockback Delay, Knockback Displace, Auto Rod, Auto Lava, Auto Dodge and Instant Stop.
-- Hit Select and Sprint Reset now predict when a target can take damage again, including after projectile hits.
-- Added Blink, Timer, No Slow, Fast Mine and Ping Fix. Ping Fix replaces Backtrack's Ping Fix option, and your setting carries over.
-- Added Clutch and Block In, which place blocks for you when you fall or when an opponent gets close.
-- Added inventory modules: Auto Armor, Inventory Cleaner, Chest Stealer, Refill and Auto Heal. They share one open inventory and take turns.
-- Added Auto Extinguish, Liquid Steal and Bed Wars, which alerts you to threats near your bed and protects your bed defense.
-- Added visual modules: Chams, Item ESP, Name Tags, Indicators, Pointers, Target HUD, Notifications and No Hurt Cam.
-- Added Tags. Tag players with `.tag <player> <tags>` or middle-click to toggle "friend". Combat modules skip tagged players.
-- Added config profiles in a new Profiles category. Switch, bind, tag (Closet, Semi, Blatant) and rename them, or use Generate Profile to make one from a Blatancy slider.
-- Aim Assist can now rotate silently, Kill Aura can now turn your camera, and Clutch, Block In, Auto Rod, Auto Lava, Auto Extinguish and Liquid Steal gained Rotation settings to choose Silent or Camera and how they turn.
-- Clutch and Block In now share the same turning as every other module, replacing Base Speed, Acceleration, Snap-back Duration and Rotation Speed.
-- Added an Outline option to ESP's 3D mode.
-- Added multi-select settings and collapsible setting sections.
-- ClickGUI now opens as an overlay on any screen, and search finds modules by other clients' names.
-- Auto Clicker can play back recorded click profiles, and its click timing is more human.
-- Rewrote Bridge Assist with better edge detection and a new Skip Sneak option. It can also record you bridging and save the result as a profile.
-- Weapons now uses two multi-select settings, Items and Enchantments. Existing settings carry over.
-- Added Attack Delay, a client module that sets the time between attacks for Hit Select, Criticals and Sprint Reset. It replaces Hit Select's Pause Duration, and your setting carries over.
-- Profiles now keep your current keybinds by default when you switch. Untick Binds in a profile's Keep setting to load its binds again.
+- Added Auto Block, Lag Range, Combat Jump, Hit Select, Sprint Reset, Kill Aura, Criticals, Knockback Delay, Knockback Displace, Auto Projectiles, Auto Lava, Auto Dodge, Instant Stop, Tick Lag, Ping Fix and Attack Delay modules. Ping Fix replaces Backtrack's Ping Fix option.
+- Added Blink, Timer, No Slow, Fast Mine, Speed, Clutch, Block In and Bed Aura modules.
+- Added Auto Armor, Inventory Cleaner, Chest Stealer, Refill, Auto Heal, Auto Extinguish, Liquid Steal and Bed Wars modules.
+- Added Chams, Item ESP, Name Tags, Indicators, Pointers, Target HUD, Notifications and No Hurt Cam modules.
+- Added config profiles and Tags. Tag players with `.tag <player> <tags>` or middle-click.
+- Modules that rotate can now rotate silently and show their aim point.
+- Modules that switch slots share Silent, Swap back and Swap back time options. Auto Tool's Switch back and Block In's Swap back moved there.
+- Target HUD has an Expire time setting, and Kill Aura and Aim Assist targets now expire too.
+- ESP can give players with a chosen tag their own box color.
+- Bridge Assist no longer sneaks twice for one block while you strafe or drift off the diagonal.
 - Aim Assist's Regular and Linear modes are now one Smooth mode with an Acceleration slider.
-- Added an Open button for the config folder in ClickGui's settings.
-- ClickGUI search now also finds modules from letters in order, so "kla" finds Kill Aura.
-- The Panel ClickGUI moves Profiles and Tags to the bottom of the sidebar and shows each profile's tag (Closet, Semi, Blatant) on its card.
-- Fast Place's Smart mode falls back to regular fast place while bridging, and a new Bed Defense Guard option places at normal speed on your own bed defense.
+- Added an Outline option to ESP's 3D mode.
+- Inventory Move has Sneak and Sneak Alternating modes, which sneak while the inventory is open.
+- Auto Tool picks tools by real break time, counting Efficiency and Haste, and no longer swaps to a tool that breaks the block no sooner. Swap on Equal Speed brings the old behavior back.
+- Added multi-select settings, used by Weapons' Items and Enchantments, and collapsible setting sections.
+- ClickGUI opens on any screen, and its search matches aliases and fuzzy input.
+- Added an Open button for the config folder.
+- ClickGui and Mod Overlay can change name casing, replacing Mod Overlay's Lowercase option.
+- Auto Clicker can play back recorded click profiles, and Chest Stealer can record looting and show its click path.
+- Rewrote Bridge Assist and added Skip Sneak, Yaw Correction and bridge recording.
+- Fast Place has a Bed Defense Guard option, and its Smart mode falls back to Regular while bridging.
+- Backtrack can show the target's real position, and its ghost no longer disappears before the target catches up.
 - AxolotlClient's Freelook now works on every server.
-- Backtrack can now show the target's real position with an ESP hitbox, which stays hidden from OBS.
-- Fixed Bridge Assist double-sneaking, and its forced sneak being dropped when another mod overrides the sneak key.
-- Fixed Backtrack and Blink replaying packets that another module like Velocity had canceled.
-- Fixed Auto Extinguish and Auto Lava sometimes leaving their liquid behind on servers with ping.
 - Fixed Fast Place and No Jump Delay not registering while the key was already held.
-- Fixed the Backtrack ghost disappearing before the target caught up.
 - Fixed module card and header text not being centered vertically.
+- The click GUI fades in and out, and hover, toggle, switch, page and sidebar changes animate.
+- The Panel's module list scrolls smoothly and has a scroll bar you can drag.
+- The Frames style is deprecated and will be removed in a future release.
+- Menu rendering moved into the separate `ui` library.
 
 # v0.3.0 - 2026-10-21
 

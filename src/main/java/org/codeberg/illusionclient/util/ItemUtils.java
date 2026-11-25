@@ -40,6 +40,21 @@ public final class ItemUtils {
 		return best;
 	}
 
+	public static int bestToolSlot(PlayerInventory inventory, Block block) {
+		int current = inventory.selectedSlot;
+		int best = -1;
+		float bestSpeed = 1.0F;
+		for (int i = 0; i < PlayerInventory.getHotbarSize(); i++) {
+			int slot = (current + i) % PlayerInventory.getHotbarSize();
+			ItemStack stack = inventory.items[slot];
+			float speed = stack == null ? 1.0F : stack.getMiningSpeed(block);
+			if (speed <= bestSpeed) continue;
+			best = slot;
+			bestSpeed = speed;
+		}
+		return best;
+	}
+
 	public static boolean holding(PlayerEntity player, Item item) {
 		ItemStack held = player.inventory.getSelectedItem();
 		return held != null && held.getItem() == item;

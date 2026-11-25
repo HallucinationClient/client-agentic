@@ -36,8 +36,8 @@ import java.awt.*;
 import java.util.ArrayDeque;
 import java.util.Deque;
 
-@ModuleInfo(name = "Lag Range", category = Category.COMBAT)
-@ObsHidden(value = ObsHidden.Level.PARTIAL, unless = "Real Position Indicator")
+@ModuleInfo(name = "Lag range", category = Category.COMBAT)
+@ObsHidden(value = ObsHidden.Level.PARTIAL, unless = "Real position indicator")
 @Description("Lags you to stay out of your opponent's range for easy first hits.")
 public class LagRange extends Module {
 	private static final double TARGET_RANGE = 8.0D;
@@ -51,21 +51,21 @@ public class LagRange extends Module {
 
 	@Section("General")
 	@Description("The longest your packets are held. Longer teleports you farther for others, but some anti-cheats cancel hits or set you back.")
-	@Slider(value = "Maximum Delay (ms)", min = 50.0F, max = 1000.0F)
+	@Slider(value = "Maximum delay (ms)", min = 50.0F, max = 1000.0F)
 	public float maximumDelay = 200.0F;
 
-	@Section("Flush Conditions")
+	@Section("Flush conditions")
 	@Description("Stops lagging while you reset sprint so W-taps and blockhits land on time.")
-	@Check("Sprint Reset")
+	@Check("Sprint reset")
 	public boolean flushOnSprintReset = true;
 
 	@Description("Stops lagging briefly after you throw a splash potion so it lands where you are.")
-	@Check("Used Splash Potion")
+	@Check("Used splash potion")
 	public boolean flushOnSplashPotion = true;
 
-	@Section("Real Position Indicator")
+	@Section("Real position indicator")
 	@Description("Draws the hitbox other players see while you lag. Only shows in third person.")
-	@Check("Real Position Indicator")
+	@Check("Real position indicator")
 	public boolean indicator = true;
 
 	@Description("The color of the hitbox.")
@@ -75,7 +75,7 @@ public class LagRange extends Module {
 
 	@Description("How thick the outline is.")
 	@Requires("indicator")
-	@Slider(value = "Line Width", min = 1.0F, max = 5.0F)
+	@Slider(value = "Line width", min = 1.0F, max = 5.0F)
 	public float lineWidth = 2.0F;
 
 	@Description("Fills the hitbox instead of only drawing its outline.")
@@ -85,7 +85,7 @@ public class LagRange extends Module {
 
 	@Section("Conditions")
 	@Description("Only lags while holding a weapon.")
-	@Check("Weapons Only")
+	@Check("Weapons only")
 	public boolean weaponsOnly = true;
 
 	private boolean sprintReset;

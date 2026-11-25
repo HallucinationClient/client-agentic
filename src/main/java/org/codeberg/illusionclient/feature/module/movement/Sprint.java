@@ -22,7 +22,7 @@ public class Sprint extends Module {
 	private final Minecraft minecraft = Minecraft.getInstance();
 
 	@Description("Keeps sprinting while using items.")
-	@Check("Using Item")
+	@Check("Using item")
 	public boolean usingItem = false;
 
 	@Description("Sprints while walking backwards.")
@@ -34,7 +34,7 @@ public class Sprint extends Module {
 	public boolean sideways = false;
 
 	@Description("Keeps sprinting with a screen open.")
-	@Check("In Inventory")
+	@Check("In inventory")
 	public boolean inInventory = false;
 
 	private boolean sprinting;

@@ -12,12 +12,13 @@ import net.minecraft.client.render.vertex.BufferUploader;
 import net.minecraft.client.render.vertex.DefaultVertexFormat;
 import net.minecraft.util.math.Box;
 import org.codeberg.illusionclient.event.render.Render2DEvent;
-import org.codeberg.illusionclient.feature.ui.Draw;
 import org.codeberg.illusionclient.util.HiddenLayer;
 import org.lwjgl.opengl.GL11;
 
 import java.util.Arrays;
 import java.util.List;
+
+import static org.codeberg.illusionclient.feature.ui.Ui.CANVAS;
 
 public final class EspRenderer<T> {
 	public static final int OUTLINE = 0x96000000;
@@ -44,10 +45,10 @@ public final class EspRenderer<T> {
 	public static void outline(float left, float top, float right, float bottom, float thickness, int color) {
 		thickness = Math.min(thickness, Math.min(right - left, bottom - top) / 2.0F);
 
-		Draw.fill(left, top, left + thickness, bottom, color);
-		Draw.fill(right - thickness, top, right, bottom, color);
-		Draw.fill(left + thickness, top, right - thickness, top + thickness, color);
-		Draw.fill(left + thickness, bottom - thickness, right - thickness, bottom, color);
+		CANVAS.fill(left, top, left + thickness, bottom, color);
+		CANVAS.fill(right - thickness, top, right, bottom, color);
+		CANVAS.fill(left + thickness, top, right - thickness, top + thickness, color);
+		CANVAS.fill(left + thickness, bottom - thickness, right - thickness, bottom, color);
 	}
 
 	public static void box(int left, int top, int right, int bottom, int color) {
@@ -131,7 +132,7 @@ public final class EspRenderer<T> {
 		for (int i = 0; i < targets.size(); i++) {
 			painter.paint(targets.get(i), Math.round(bounds[i * 4]), Math.round(bounds[i * 4 + 1]), Math.round(bounds[i * 4 + 2]), Math.round(bounds[i * 4 + 3]));
 		}
-		Draw.flush();
+		CANVAS.flush();
 		if (InstancedBoxes.hasRects()) {
 			GlStateManager.disableTexture();
 			GlStateManager.enableBlend();

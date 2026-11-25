@@ -9,7 +9,7 @@ import org.codeberg.illusionclient.feature.module.api.Module;
 import org.codeberg.illusionclient.feature.module.api.ModuleInfo;
 import org.codeberg.illusionclient.util.input.InputState;
 
-@ModuleInfo(name = "Null Move", category = Category.MOVEMENT)
+@ModuleInfo(name = "Null move", category = Category.MOVEMENT)
 @Description("Opposite keys move you toward the last one pressed (SOCD).")
 public class NullMove extends Module {
 	private final Axis forward = new Axis();

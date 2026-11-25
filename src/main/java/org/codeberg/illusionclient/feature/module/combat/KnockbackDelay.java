@@ -1,5 +1,6 @@
 package org.codeberg.illusionclient.feature.module.combat;
 
+import org.codeberg.illusionclient.feature.module.combat.velocity.Velocity;
 import org.codeberg.illusionclient.event.api.Listen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.living.player.LocalClientPlayerEntity;
@@ -24,7 +25,7 @@ import org.codeberg.illusionclient.util.lag.LagManager;
 
 import java.util.Random;
 
-@ModuleInfo(name = "Knockback Delay", category = Category.COMBAT)
+@ModuleInfo(name = "Knockback delay", category = Category.COMBAT)
 @Description("Delays your knockback when you get hit. Pairs well with Velocity.")
 public class KnockbackDelay extends Module {
 	private final Minecraft minecraft = Minecraft.getInstance();
@@ -33,7 +34,7 @@ public class KnockbackDelay extends Module {
 
 	@Section("General")
 	@Description("Only delays when a target is within this distance, so rods and arrows from afar are ignored.")
-	@Slider(value = "Distance To Target", min = 0.0F, max = 8.0F)
+	@Slider(value = "Distance to target", min = 0.0F, max = 8.0F)
 	public float distanceToTarget = 4.0F;
 
 	@Description("Chance to delay your knockback.")
@@ -41,24 +42,24 @@ public class KnockbackDelay extends Module {
 	public float chance = 100.0F;
 
 	@Description("How long your knockback is delayed. High values make the game feel laggy.")
-	@Slider(value = "Maximum Delay (ms)", min = 0.0F, max = 1000.0F)
+	@Slider(value = "Maximum delay (ms)", min = 0.0F, max = 1000.0F)
 	public float maximumDelay = 200.0F;
 
 	@Section("Conditions")
 	@Description("Only delays while you are in the air.")
-	@Check("In Air")
+	@Check("In air")
 	public boolean inAir = true;
 
 	@Description("Only delays while looking at a player.")
-	@Check("Looking At Player")
+	@Check("Looking at player")
 	public boolean lookingAtPlayer = false;
 
 	@Description("Only delays while the attack key is held.")
-	@Check("Mouse Pressed")
+	@Check("Mouse pressed")
 	public boolean mousePressed = false;
 
 	@Description("Only delays while holding a weapon.")
-	@Check("Holding Weapon")
+	@Check("Holding weapon")
 	public boolean holdingWeapon = true;
 
 	private long releaseAt;

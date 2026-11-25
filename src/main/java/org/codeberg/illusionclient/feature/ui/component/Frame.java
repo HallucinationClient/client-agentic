@@ -6,7 +6,6 @@ import com.google.gson.JsonObject;
 import org.codeberg.illusionclient.IllusionClient;
 import org.codeberg.illusionclient.feature.module.api.Category;
 import org.codeberg.illusionclient.feature.module.api.Module;
-import org.codeberg.illusionclient.feature.ui.Draw;
 import org.codeberg.illusionclient.feature.ui.Icon;
 
 import java.util.HashMap;
@@ -14,6 +13,13 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
+import static org.codeberg.illusionclient.feature.ui.Ui.CANVAS;
+import static org.codeberg.illusionclient.feature.ui.Ui.BODY;
+import static org.codeberg.illusionclient.feature.ui.Ui.HEADING;
+import static org.codeberg.illusionclient.feature.ui.Ui.LABEL;
+import static org.codeberg.illusionclient.feature.ui.Ui.colors;
+
+@Deprecated(forRemoval = true)
 public class Frame extends Group {
 	public static final int TITLE = 24;
 	private static final int INSET = 6;
@@ -63,8 +69,8 @@ public class Frame extends Group {
 		}
 
 		int height = height();
-		Draw.shadow(x, y + 2, width, height, WINDOW_RADIUS, 10.0F, Draw.PANEL_SHADOW);
-		Draw.rounded(x, y, width, height, WINDOW_RADIUS, Draw.SURFACE);
+		CANVAS.shadow(x, y + 2, width, height, WINDOW_RADIUS, 10.0F, colors().shadow());
+		CANVAS.rounded(x, y, width, height, WINDOW_RADIUS, colors().surface());
 		renderHeader(mouseX, mouseY);
 		if (!open) return;
 
@@ -79,9 +85,9 @@ public class Frame extends Group {
 	@Override
 	protected void renderHeader(int mouseX, int mouseY) {
 		Icon icon = Icon.of(category);
-		float headingY = Draw.headingY(y, TITLE);
-		icon.draw(x + PADDING + 2, y + (TITLE - icon.height) / 2, Draw.accent().getRGB());
-		Draw.heading(category.title(), x + PADDING + 2 + icon.width + 7, headingY, Draw.TEXT);
+		float headingY = CANVAS.textY(y, TITLE, HEADING);
+		icon.draw(x + PADDING + 2, y + (TITLE - icon.height) / 2, colors().accent());
+		CANVAS.text(category.title(), x + PADDING + 2 + icon.width + 7, headingY, colors().text(), HEADING);
 
 		int on = 0;
 		for (Component child : children) {
@@ -91,7 +97,7 @@ public class Frame extends Group {
 			lastOn = on;
 			onLabel = on + " of " + children.size() + " on";
 		}
-		Draw.textRight(onLabel, x + width - PADDING - 2, Draw.headingBaseline(headingY), Draw.FAINT, Draw.Weight.REGULAR);
+		CANVAS.textRight(onLabel, x + width - PADDING - 2, (headingY + CANVAS.textHeight(HEADING) - CANVAS.textHeight(LABEL)), colors().faint(), BODY);
 	}
 
 	@Override

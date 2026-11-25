@@ -18,6 +18,7 @@ import org.codeberg.illusionclient.event.network.PacketSendEvent;
 import org.codeberg.illusionclient.event.player.PlayerTickEvent;
 import org.codeberg.illusionclient.event.world.WorldLoadEvent;
 import org.codeberg.illusionclient.feature.module.api.Module;
+import org.codeberg.illusionclient.feature.module.api.SlotSelector;
 import org.codeberg.illusionclient.util.input.InputState;
 
 public final class InventoryManager {
@@ -66,7 +67,7 @@ public final class InventoryManager {
 		if (minecraft.player == null || minecraft.interactionManager.hasCreativeInventory() || inContainer()) return false;
 		Screen screen = minecraft.screen;
 		if (screen instanceof SurvivalInventoryScreen) return true;
-		return screen == null && spoof && minecraft.player.getItemInUse() == null && !IllusionClient.MODULES.slotClaimed() && !(stillOnly && moving());
+		return screen == null && spoof && minecraft.player.getItemInUse() == null && !SlotSelector.claimed() && !(stillOnly && moving());
 	}
 
 	public boolean inContainer() {
@@ -76,10 +77,6 @@ public final class InventoryManager {
 
 	public long sinceOpen() {
 		return open ? System.currentTimeMillis() - openedAt : 0L;
-	}
-
-	public long sinceClick() {
-		return System.currentTimeMillis() - clickedAt;
 	}
 
 	public void openInventory(float[] closeDelay) {

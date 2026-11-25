@@ -16,10 +16,6 @@ public final class Rotator {
 	private float pitchRemainder;
 	private float turned;
 
-	public float[] steps(float yawDiff, float pitchDiff, float horizontalSpeed, float verticalSpeed, float delta, String mode) {
-		return steps(yawDiff, pitchDiff, horizontalSpeed, verticalSpeed, delta, mode.equals("Lock-on"), mode.equals("Linear") ? 0.0F : 1.0F);
-	}
-
 	public float[] steps(float yawDiff, float pitchDiff, float horizontalSpeed, float verticalSpeed, float delta, boolean lockOn, float acceleration) {
 		if (lockOn) return new float[]{yawDiff, pitchDiff};
 
@@ -27,10 +23,6 @@ public final class Rotator {
 		float[] steps = RotationUtils.aimSteps(yawDiff, eased, horizontalSpeed, verticalSpeed, delta, acceleration);
 		steps[1] += RotationUtils.pitchWobble(Math.abs(steps[0]));
 		return steps;
-	}
-
-	public boolean turnSilently(float[] goal, float horizontalSpeed, float verticalSpeed, String mode, String strafe) {
-		return turnSilently(goal, horizontalSpeed, verticalSpeed, mode.equals("Lock-on"), mode.equals("Linear") ? 0.0F : 1.0F, strafe);
 	}
 
 	public boolean turnSilently(float[] goal, float horizontalSpeed, float verticalSpeed, boolean lockOn, float acceleration, String strafe) {

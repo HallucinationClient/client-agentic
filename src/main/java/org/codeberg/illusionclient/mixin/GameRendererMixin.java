@@ -10,6 +10,7 @@ import net.minecraft.entity.living.effect.StatusEffect;
 import org.codeberg.illusionclient.IllusionClient;
 import org.codeberg.illusionclient.event.render.EffectVisualEvent;
 import org.codeberg.illusionclient.event.render.Render3DEvent;
+import org.codeberg.illusionclient.event.render.ScreenRenderEvent;
 import org.codeberg.illusionclient.feature.module.visual.NoHurtCam;
 import org.codeberg.illusionclient.feature.ui.ClickGui;
 import org.spongepowered.asm.mixin.Mixin;
@@ -32,6 +33,7 @@ public class GameRendererMixin {
 
 	@Inject(method = "render(FJ)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screen/Screen;render(IIF)V", shift = At.Shift.AFTER))
 	private void illusion$renderClickGuiOverlay(float tickDelta, long renderTimeLimit, CallbackInfo ci) {
+		IllusionClient.BUS.publish(ScreenRenderEvent.INSTANCE);
 		ClickGui.render(tickDelta);
 	}
 

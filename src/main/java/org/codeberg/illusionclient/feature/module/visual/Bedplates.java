@@ -25,7 +25,6 @@ import org.codeberg.illusionclient.feature.module.api.Description;
 import org.codeberg.illusionclient.feature.module.api.Module;
 import org.codeberg.illusionclient.feature.module.api.ModuleInfo;
 import org.codeberg.illusionclient.feature.module.api.ObsHidden;
-import org.codeberg.illusionclient.feature.ui.Draw;
 import org.codeberg.illusionclient.util.BlockUtils;
 import org.codeberg.illusionclient.util.HiddenLayer;
 import org.codeberg.illusionclient.util.bed.Bed;
@@ -39,9 +38,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 
+import static org.codeberg.illusionclient.feature.ui.Ui.CANVAS;
+import static org.codeberg.illusionclient.feature.ui.Ui.HUD_BACKGROUND;
+
 @Description("Shows the blocks defending each bed.")
 @ObsHidden
-@ModuleInfo(name = "Bed Plates", category = Category.VISUAL)
+@ModuleInfo(name = "Bed plates", category = Category.VISUAL)
 public class Bedplates extends Module {
 	private static final ItemStack[] NONE = new ItemStack[0];
 	private static final int ICON = 16;
@@ -59,15 +61,15 @@ public class Bedplates extends Module {
 	public float height = 4.0F;
 
 	@Description("Leaves out blocks that aren't full cubes, like slabs, stairs and ladders.")
-	@Check("Skip Non-Full Blocks")
+	@Check("Skip non-full blocks")
 	public boolean skipNonFull = false;
 
 	@Description("How round the plate corners are.")
-	@Slider(value = "Corner Radius", min = 0.0F, max = 8.0F)
+	@Slider(value = "Corner radius", min = 0.0F, max = 8.0F)
 	public float cornerRadius = 3.0F;
 
 	@Description("The plate border when a bed face is exposed.")
-	@ColorPicker("Exposed Color")
+	@ColorPicker("Exposed color")
 	public Color exposedColor = new Color(0x80EF7E);
 
 	@Override
@@ -120,10 +122,10 @@ public class Bedplates extends Module {
 			int y = plate.plateY = Math.round(plate.screen[1] / scale) - plateHeight;
 			int border = plate.exposed ? exposedColor.getRGB() : EspRenderer.OUTLINE;
 
-			Draw.rounded(x, y, width, plateHeight, cornerRadius, Draw.HUD_BACKGROUND);
-			Draw.roundedOutline(x, y, width, plateHeight, cornerRadius, 1.0F, border);
+			CANVAS.rounded(x, y, width, plateHeight, cornerRadius, HUD_BACKGROUND);
+			CANVAS.roundedOutline(x, y, width, plateHeight, cornerRadius, 1.0F, border);
 		}
-		Draw.flush();
+		CANVAS.flush();
 
 		ItemRenderer items = minecraft.getItemRenderer();
 		GlStateManager.enableRescaleNormal();

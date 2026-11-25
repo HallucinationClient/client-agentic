@@ -16,17 +16,18 @@ import org.codeberg.illusionclient.feature.config.api.Check;
 import org.codeberg.illusionclient.feature.config.api.Combo;
 import org.codeberg.illusionclient.feature.config.api.RangeSlider;
 import org.codeberg.illusionclient.feature.config.api.Requires;
+import org.codeberg.illusionclient.feature.config.api.Section;
 import org.codeberg.illusionclient.feature.config.api.Slider;
 import org.codeberg.illusionclient.feature.module.api.Category;
 import org.codeberg.illusionclient.feature.module.api.Description;
-import org.codeberg.illusionclient.feature.module.api.Module;
 import org.codeberg.illusionclient.feature.module.api.ModuleInfo;
+import org.codeberg.illusionclient.feature.module.api.Module;
+import org.codeberg.illusionclient.feature.module.api.Rotation;
 import org.codeberg.illusionclient.feature.module.client.Weapons;
 import org.codeberg.illusionclient.util.CombatUtils;
 import org.codeberg.illusionclient.util.RotationUtils;
-import org.codeberg.illusionclient.util.rotation.Rotator;
 
-@ModuleInfo(name = "Aim Assist", category = Category.COMBAT)
+@ModuleInfo(name = "Aim assist", category = Category.COMBAT)
 @Description("Moves your crosshair onto players.")
 public class AimAssist extends Module {
 	private static final float PREDICT_TICKS = 3.0F;
@@ -36,40 +37,15 @@ public class AimAssist extends Module {
 	private static final double TARGETING_MARGIN = 0.1D;
 	private static final double ATTACK_REACH = 3.0D;
 	private final Minecraft minecraft = Minecraft.getInstance();
-	private final Rotator rotator = new Rotator();
+	private final Rotation rotation = new Rotation();
 
-	@Description("Camera turns your view, Silent only turns what the server sees.")
-	@Combo(value = "Rotations", options = {"Camera", "Silent"})
-	public String rotations = "Camera";
-
-	@Description("How your movement follows the rotation. Silent keeps you moving where you look, Strict moves you along the rotation like vanilla, Off ignores it.")
-	@Requires(value = "rotations", is = "Silent")
-	@Combo(value = "Rotation Strafe", options = {"Silent", "Strict", "Off"})
-	public String strafe = "Silent";
-
-	@Description("Smooth turns at your speed, Lock-on snaps.")
-	@Combo(value = "Mode", options = {"Smooth", "Lock-on"})
-	public String mode = "Smooth";
-
-	@Description("How much the turn eases in. 0 is steady, 100 slows down as it reaches the target.")
-	@Requires(value = "mode", is = "Smooth")
-	@Slider(value = "Acceleration", min = 0.0F, max = 100.0F)
-	public float acceleration = 100.0F;
-
-	@Description("Horizontal turn speed.")
-	@Slider(value = "Horizontal Speed", min = 0.0F, max = 100.0F)
-	public float horizontalSpeed = 30.0F;
-
-	@Description("Vertical turn speed.")
-	@Slider(value = "Vertical Speed", min = 0.0F, max = 100.0F)
-	public float verticalSpeed = 0.0F;
-
+	@Section("Aim")
 	@Description("Pulls horizontal aim toward your crosshair. 0 is center.")
-	@Slider(value = "Horizontal Multipoint", min = 0.0F, max = 100.0F)
+	@Slider(value = "Horizontal multipoint", min = 0.0F, max = 100.0F)
 	public float horizontalMultipoint = 25.0F;
 
 	@Description("Pulls vertical aim toward your crosshair. 0 is eye height.")
-	@Slider(value = "Vertical Multipoint", min = 0.0F, max = 100.0F)
+	@Slider(value = "Vertical multipoint", min = 0.0F, max = 100.0F)
 	public float verticalMultipoint = 0.0F;
 
 	@Description("Aims ahead of moving targets.")
@@ -81,21 +57,21 @@ public class AimAssist extends Module {
 	public float randomization = 50.0F;
 
 	@Description("Single keeps one target, Switch picks the best each frame.")
-	@Combo(value = "Target Mode", options = {"Single", "Switch"})
+	@Combo(value = "Target mode", options = {"Single", "Switch"})
 	public String targetMode = "Single";
 
 	@Description("Keeps the target after it leaves your FOV.")
 	@Requires(value = "targetMode", is = "Single")
-	@Check("Increased FOV While Locked")
+	@Check("Increased FOV while locked")
 	public boolean increasedFov = false;
 
 	@Description("How long to wait for a lost target to come back before picking another.")
-	@Slider(value = "Retarget Delay (ms)", min = 0.0F, max = 1000.0F)
+	@Slider(value = "Retarget delay (ms)", min = 0.0F, max = 1000.0F)
 	public float retargetDelay = 400.0F;
 
 	@Description("Which target to prefer.")
 	@Requires(value = "targetMode", is = "Switch")
-	@Combo(value = "Sort By", options = {"Distance", "Health", "Hurt time", "Aim angle"})
+	@Combo(value = "Sort by", options = {"Distance", "Health", "Hurt time", "Aim angle"})
 	public String sortBy = "Distance";
 
 	@Description("Only aims at players within this distance.")
@@ -111,50 +87,54 @@ public class AimAssist extends Module {
 	public boolean sprinting = false;
 
 	@Description("Only aims while holding a weapon.")
-	@Check("Weapons Only")
+	@Check("Weapons only")
 	public boolean weaponsOnly = false;
 
 	@Description("Only aims while you are clicking.")
-	@Check("Mouse Pressed")
+	@Check("Mouse pressed")
 	public boolean mousePressed = true;
 
 	@Description("Keeps aiming this long after you let go. 0 stops right away.")
 	@Requires("mousePressed")
-	@Slider(value = "Click Window (ms)", min = 0.0F, max = 500.0F)
+	@Slider(value = "Click window (ms)", min = 0.0F, max = 500.0F)
 	public float clickWindow = 500.0F;
 
 	@Description("Only aims while you move your mouse, and never further than you do.")
 	@Requires(value = "rotations", is = "Camera")
-	@Check("Mouse Moved")
+	@Check("Mouse moved")
 	public boolean mouseMoved = true;
 
 	@Description("Drops the target briefly when you aim away.")
 	@Requires(value = "rotations", is = "Camera")
-	@Check("Stop When Resisting")
+	@Check("Stop when resisting")
 	public boolean resisting = true;
 
 	@Description("Stops aiming while you are mining a block.")
-	@Check("Disable While Breaking Blocks")
+	@Check("Disable while breaking blocks")
 	public boolean breakingBlocks = true;
 
 	@Description("Skips invisible players.")
-	@Check("Ignore Invisibles")
+	@Check("Ignore invisibles")
 	public boolean ignoreInvisibles = true;
 
 	@Description("Skips players you can't see through blocks.")
-	@Check("Not Behind Blocks")
+	@Check("Not behind blocks")
 	public boolean notBehindBlocks = true;
 
 	private PlayerEntity target;
-	private long lastFrame;
 	private long lastClick;
 	private long lastSeen;
 	private long resistedUntil;
 	private float resist;
 	private float yawRemainder;
 	private float pitchRemainder;
-	private double noiseSeed;
-	private boolean rotating;
+
+	public AimAssist() {
+		rotation.rotations = "Camera";
+		rotation.turnMode = "Smooth";
+		rotation.horizontalSpeed = 30.0F;
+		rotation.verticalSpeed = 0.0F;
+	}
 
 	private static float shrink(float diff, float deadzone) {
 		return Math.copySign(Math.max(0.0F, Math.abs(diff) - deadzone), diff);
@@ -167,7 +147,7 @@ public class AimAssist extends Module {
 
 	@Override
 	public String details() {
-		return mode;
+		return rotation.turnMode;
 	}
 
 	public PlayerEntity target() {
@@ -177,63 +157,52 @@ public class AimAssist extends Module {
 	@Override
 	public void onDisable() {
 		target = null;
-		rotating = false;
+		rotation.stopRotating();
 	}
 
 	@Listen
 	public void onWorldLoad(WorldLoadEvent event) {
 		target = null;
-		rotating = false;
+		rotation.stopRotating();
 	}
 
 	@Listen
 	public void onInput(InputEvent event) {
 		LocalClientPlayerEntity player = minecraft.player;
-		if (player == null || !silent()) return;
+		if (player == null) return;
 
-		float[] goal = findTarget(player.yaw, player.pitch) == null ? null : silentGoal();
-		if (goal == null && !rotating || IllusionClient.ROTATION.active()) return;
-
-		rotating = rotator.turnSilently(goal, horizontalSpeed, verticalSpeed, lockOn(), acceleration / 100.0F, strafe);
-		noiseSeed += rotator.turned() * RotationUtils.NOISE_PER_DEGREE;
+		if (!rotation.silent()) rotation.stopRotating();
+		else if (findTarget(player.yaw, player.pitch) != null) aimSilently();
+		else rotation.release();
 	}
 
-	private float[] silentGoal() {
+	private void aimSilently() {
 		float yaw = IllusionClient.ROTATION.sentYaw();
 		float pitch = IllusionClient.ROTATION.sentPitch();
-		float[] goal = RotationUtils.rotationTo(RotationUtils.aimPoint(target,
+		Vec3d point = RotationUtils.aimPoint(target,
 			CombatUtils.predictedShape(target, 1.0F, predict / 100.0F * PREDICT_TICKS),
-			horizontalMultipoint, verticalMultipoint, randomization, noiseSeed));
-		return new float[]{
+			horizontalMultipoint, verticalMultipoint, randomization, rotation.noiseSeed);
+		float[] goal = RotationUtils.rotationTo(point);
+		rotation.aim(new float[]{
 			yaw + shrink(MathHelper.wrapDegrees(goal[0] - yaw), fov[0] / 2.0F),
 			pitch + shrink(goal[1] - pitch, fov[0] / 2.0F)
-		};
+		}, point);
 	}
 
-	@Listen
+	@Listen(priority = 1)
 	public void onPick(PickEvent event) {
-		if (minecraft.player == null || target == null || !silent()) return;
+		if (minecraft.player == null || target == null || !rotation.silent()) return;
 
 		Vec3d look = RotationUtils.look(IllusionClient.ROTATION.sentYaw(), IllusionClient.ROTATION.sentPitch());
 		if (CombatUtils.isHovered(target, look, ATTACK_REACH, TARGETING_MARGIN)) minecraft.crosshairTarget = new HitResult(target);
 	}
 
-	private boolean lockOn() {
-		return mode.equals("Lock-on");
-	}
-
-	private boolean silent() {
-		return rotations.equals("Silent");
-	}
-
 	@Listen
 	public void onRender3D(Render3DEvent event) {
-		long now = System.nanoTime();
-		float delta = Math.min(0.1F, (now - lastFrame) / 1.0E9F);
-		lastFrame = now;
+		float delta = event.delta();
 
 		if (IllusionClient.INPUT.held(minecraft.options.attackKey)) lastClick = System.currentTimeMillis();
-		if (silent()) return;
+		if (rotation.silent()) return;
 
 		LocalClientPlayerEntity player = minecraft.player;
 		PlayerEntity previous = target;
@@ -245,7 +214,7 @@ public class AimAssist extends Module {
 
 		float[] goal = RotationUtils.rotationTo(RotationUtils.aimPoint(target,
 			CombatUtils.predictedShape(target, event.partialTicks(), predict / 100.0F * PREDICT_TICKS),
-			horizontalMultipoint, verticalMultipoint, randomization, noiseSeed));
+			horizontalMultipoint, verticalMultipoint, randomization, rotation.noiseSeed));
 		float yawDiff = MathHelper.wrapDegrees(goal[0] - player.yaw);
 		float pitchDiff = goal[1] - player.pitch;
 
@@ -264,7 +233,7 @@ public class AimAssist extends Module {
 		pitchDiff = shrink(pitchDiff, fov[0] / 2.0F);
 		if (yawDiff == 0.0F && pitchDiff == 0.0F) return;
 
-		float[] steps = rotator.steps(yawDiff, pitchDiff, horizontalSpeed, verticalSpeed, delta, lockOn(), acceleration / 100.0F);
+		float[] steps = rotation.steps(yawDiff, pitchDiff, delta);
 
 		float yawTotal = steps[0] * yield + yawRemainder;
 		yawRemainder = yawTotal % gcd;
@@ -278,7 +247,7 @@ public class AimAssist extends Module {
 		if (yawCounts == 0 && pitchCounts == 0) return;
 
 		player.updateLocalPlayerCamera(yawCounts * scale, -pitchCounts * scale);
-		noiseSeed += (Math.abs(yawCounts) + Math.abs(pitchCounts)) * gcd * RotationUtils.NOISE_PER_DEGREE;
+		rotation.noiseSeed += (Math.abs(yawCounts) + Math.abs(pitchCounts)) * gcd * RotationUtils.NOISE_PER_DEGREE;
 	}
 
 	private boolean resisted(float mouseYaw, float mousePitch, float yawDiff, float pitchDiff, float delta) {

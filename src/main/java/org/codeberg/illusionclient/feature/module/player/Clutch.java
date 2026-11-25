@@ -25,7 +25,9 @@ import org.codeberg.illusionclient.feature.config.api.Slider;
 import org.codeberg.illusionclient.feature.module.api.Category;
 import org.codeberg.illusionclient.feature.module.api.Description;
 import org.codeberg.illusionclient.feature.module.api.ModuleInfo;
-import org.codeberg.illusionclient.feature.module.api.RotatingModule;
+import org.codeberg.illusionclient.feature.module.api.SlotSelector;
+import org.codeberg.illusionclient.feature.module.api.Module;
+import org.codeberg.illusionclient.feature.module.api.Rotation;
 import org.codeberg.illusionclient.util.ItemUtils;
 import org.codeberg.illusionclient.util.RotationUtils;
 import org.codeberg.illusionclient.util.SimulatedPlayer;
@@ -35,7 +37,7 @@ import java.util.Random;
 
 @ModuleInfo(name = "Clutch", category = Category.PLAYER)
 @Description("Places blocks under you when you're about to fall.")
-public class Clutch extends RotatingModule {
+public class Clutch extends Module {
 	private static final int PREDICT_TICKS = 2;
 	private static final double FACE_INSET = 0.05D;
 	private static final Direction[] HORIZONTAL = {Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST};
@@ -53,11 +55,11 @@ public class Clutch extends RotatingModule {
 	public float fov = 360.0F;
 
 	@Description("How many empty blocks must be below you before it helps.")
-	@Slider(value = "Minimum Height", min = 1.0F, max = 10.0F)
+	@Slider(value = "Minimum height", min = 1.0F, max = 10.0F)
 	public float minimumHeight = 3.0F;
 
 	@Description("The most blocks placed per second.")
-	@Slider(value = "Click Speed", min = 5.0F, max = 20.0F)
+	@Slider(value = "Click speed", min = 5.0F, max = 20.0F)
 	public float clickSpeed = 14.0F;
 
 	@Description("Varies aim point and timing. More is less consistent.")
@@ -66,11 +68,11 @@ public class Clutch extends RotatingModule {
 
 	@Section("Blocks")
 	@Description("Swaps to hotbar blocks.")
-	@Combo(value = "Select Blocks", options = {"No", "On depletion", "Always"})
+	@Combo(value = "Select blocks", options = {"No", "On depletion", "Always"})
 	public String selectBlocks = "Always";
 
 	@Description("Only places against the sides of blocks, so you stay at the same height.")
-	@Check("Only Place Sideways")
+	@Check("Only place sideways")
 	public boolean onlySideways = false;
 
 	@Section("Aim")
@@ -84,24 +86,24 @@ public class Clutch extends RotatingModule {
 	public float snapDelay = 100.0F;
 
 	@Description("Turns back instantly when you jump, so the jump goes where you were looking.")
-	@Check("Keep Jump Direction")
+	@Check("Keep jump direction")
 	public boolean keepJumpDirection = false;
 
 	@Description("Turns itself off once it has turned back.")
-	@Check("Disable Afterwards")
+	@Check("Disable afterwards")
 	public boolean disableAfterwards = false;
 
 	@Section("Conditions")
 	@Description("Only starts while you are in the air.")
-	@Check("In Air")
+	@Check("In air")
 	public boolean inAir = true;
 
 	@Description("Only starts if you were hit since you last stood on the ground.")
-	@Check("Took Damage")
+	@Check("Took damage")
 	public boolean tookDamage = false;
 
 	@Description("Only starts while you are moving backward, like from knockback.")
-	@Check("Moving Backward")
+	@Check("Moving backward")
 	public boolean movingBackward = false;
 
 	private boolean active;
@@ -115,20 +117,22 @@ public class Clutch extends RotatingModule {
 	private int groundY = Integer.MAX_VALUE;
 	private Block lastBlock;
 	private int lastSlot = -1;
+	private final Rotation rotation = new Rotation();
 
 	private record Plan(BlockPos cell, BlockPos support, Direction face, int depth, double angle) {
 	}
 
 	public Clutch() {
-		rotations = "Camera";
-		turnMode = "Linear";
-		horizontalSpeed = 100.0F;
-		verticalSpeed = 100.0F;
+		rotation.rotations = "Camera";
+		rotation.turnMode = "Smooth";
+		rotation.acceleration = 0.0F;
+		rotation.horizontalSpeed = 100.0F;
+		rotation.verticalSpeed = 100.0F;
 	}
 
 	@Override
 	public void onDisable() {
-		stopRotating();
+		rotation.stopRotating();
 		active = damaged = false;
 		groundY = Integer.MAX_VALUE;
 		plan = null;
@@ -144,7 +148,7 @@ public class Clutch extends RotatingModule {
 		if (player == null || minecraft.world == null || minecraft.screen != null || !player.isAlive()) {
 			active = false;
 			plan = null;
-			stopRotating();
+			rotation.stopRotating();
 			return;
 		}
 		if (player.onGround) groundY = MathHelper.floor(player.y);
@@ -166,7 +170,7 @@ public class Clutch extends RotatingModule {
 		if (!active) return;
 
 		if (keepJumpDirection && player.onGround && IllusionClient.INPUT.player.jump) {
-			snapBack();
+			rotation.snapBack();
 			finish();
 			plan = null;
 			plannedAt = 0L;
@@ -177,8 +181,8 @@ public class Clutch extends RotatingModule {
 		long now = System.currentTimeMillis();
 		if (plan == null) {
 			if (now < plannedAt + (long) snapDelay) return;
-			release();
-			if (!rotating()) finish();
+			rotation.release();
+			if (!rotation.rotating()) finish();
 			return;
 		}
 
@@ -189,12 +193,12 @@ public class Clutch extends RotatingModule {
 			offsetV = random.nextFloat() * 2.0F - 1.0F;
 		}
 
-		HitResult target = aimedHit();
+		HitResult target = rotation.aimedHit();
 		if (target == null || target.type != HitResult.Type.BLOCK || !useful(player, target)) {
-			aim(RotationUtils.rotationTo(aimPoint(plan, player)));
+			rotation.aim(aimPoint(plan, player));
 			return;
 		}
-		if (rotating()) aim(new float[]{aimYaw(), aimPitch()});
+		if (rotation.rotating()) rotation.aim(new float[]{rotation.aimYaw(), rotation.aimPitch()});
 		if (now < nextClickAt) return;
 
 		minecraft.crosshairTarget = target;
@@ -292,9 +296,9 @@ public class Clutch extends RotatingModule {
 		HitResult hit = minecraft.world.rayTrace(eye, inside);
 		if (hit == null || hit.type != HitResult.Type.BLOCK || !hit.getPos().equals(support)) return null;
 
-		float[] rotation = RotationUtils.rotationTo(point);
-		if (angle(rotation, originYaw(), originPitch()) * 2.0D > fov) return null;
-		return new Plan(cell, support, face, depth, angle(rotation, aimYaw(), aimPitch()));
+		float[] angles = RotationUtils.rotationTo(point);
+		if (angle(angles, rotation.originYaw(), rotation.originPitch()) * 2.0D > fov) return null;
+		return new Plan(cell, support, face, depth, angle(angles, rotation.aimYaw(), rotation.aimPitch()));
 	}
 
 	private Vec3d aimPoint(Plan plan, LocalClientPlayerEntity player) {
@@ -304,7 +308,7 @@ public class Clutch extends RotatingModule {
 		Vec3d target = new Vec3d(face.getOffsetX() == 0 ? player.x : center.x, center.y, face.getOffsetZ() == 0 ? player.z : center.z);
 		if (multipoint) {
 			Vec3d eye = player.getEyePosition(1.0F);
-			Vec3d look = RotationUtils.look(aimYaw(), aimPitch());
+			Vec3d look = RotationUtils.look(rotation.aimYaw(), rotation.aimPitch());
 			double facing = look.x * face.getOffsetX() + look.y * face.getOffsetY() + look.z * face.getOffsetZ();
 			double t = ((center.x - eye.x) * face.getOffsetX() + (center.y - eye.y) * face.getOffsetY() + (center.z - eye.z) * face.getOffsetZ()) / facing;
 			if (facing < -1.0E-4D && t > 0.0D) target = eye.add(look.x * t, look.y * t, look.z * t);
@@ -327,10 +331,7 @@ public class Clutch extends RotatingModule {
 		boolean always = selectBlocks.equals("Always") && !ItemUtils.isBlock(inventory.getSelectedItem());
 		boolean depleted = selectBlocks.equals("On depletion") && lastBlock != null && inventory.selectedSlot == lastSlot && inventory.getSelectedItem() == null;
 		int slot = active && (always || depleted) ? ItemUtils.bestBlockSlot(inventory, lastBlock) : -1;
-		if (slot != -1 && slot != inventory.selectedSlot && IllusionClient.MODULES.claimSlot(this)) {
-			inventory.selectedSlot = slot;
-			IllusionClient.MODULES.releaseSlot(this);
-		}
+		if (slot != -1) SlotSelector.switchTo(slot);
 		lastBlock = ItemUtils.block(inventory.getSelectedItem());
 		lastSlot = inventory.selectedSlot;
 	}

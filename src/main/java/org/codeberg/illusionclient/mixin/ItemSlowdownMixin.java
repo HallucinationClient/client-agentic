@@ -5,6 +5,7 @@ import net.minecraft.client.entity.living.player.LocalClientPlayerEntity;
 import org.codeberg.illusionclient.IllusionClient;
 import org.codeberg.illusionclient.event.player.ItemSlowdownEvent;
 import org.codeberg.illusionclient.event.player.MotionEvent;
+import org.codeberg.illusionclient.feature.module.movement.noslow.NoSlow;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -18,6 +19,11 @@ public abstract class ItemSlowdownMixin {
 		ItemSlowdownEvent event = ItemSlowdownEvent.of(multiplier);
 		IllusionClient.BUS.publish(event);
 		return event.multiplier;
+	}
+
+	@ModifyExpressionValue(method = "mobTick", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/entity/living/player/LocalClientPlayerEntity;hasItemInUse()Z", ordinal = 0))
+	private boolean illusion$releaseSlowdown(boolean using) {
+		return using || NoSlow.slowsRelease();
 	}
 
 	@Inject(method = "sendMovementToServer", at = @At("HEAD"))

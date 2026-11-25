@@ -52,33 +52,33 @@ public class BedWars extends Module {
 
 	@Section("Alerts")
 	@Description("Warns you when an enemy gets close to your bed.")
-	@Check("Bed Alert")
+	@Check("Bed alert")
 	public boolean bedAlert = true;
 
 	@Description("How close an enemy has to get to your bed.")
 	@Requires("bedAlert")
-	@Slider(value = "Alert Distance", min = 5.0F, max = 40.0F)
+	@Slider(value = "Alert distance", min = 5.0F, max = 40.0F)
 	public float alertDistance = 15.0F;
 
 	@Description("Warns you when an enemy holds a fireball, TNT, an invisibility potion, obsidian or an ender pearl.")
-	@Check("Item Alerts")
+	@Check("Item alerts")
 	public boolean itemAlerts = true;
 
 	@Description("Plays a sound with each alert.")
-	@Check("Alert Sound")
+	@Check("Alert sound")
 	public boolean alertSound = true;
 
 	@Section("Misclicks")
 	@Description("Stops you from breaking your own bed.")
-	@Check("Protect Bed")
+	@Check("Protect bed")
 	public boolean protectBed = true;
 
 	@Description("Stops non-wool blocks from going just outside your bed defense.")
-	@Check("Guard Defense")
+	@Check("Guard defense")
 	public boolean guardDefense = true;
 
 	@Description("How many layers your bed defense has.")
-	@Slider(value = "Defense Layers", min = 1.0F, max = 5.0F)
+	@Slider(value = "Defense layers", min = 1.0F, max = 5.0F)
 	public float defenseLayers = 3.0F;
 
 	private final IntSet near = new IntOpenHashSet();

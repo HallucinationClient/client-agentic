@@ -2,9 +2,10 @@ package org.codeberg.illusionclient.feature.ui.component;
 
 import org.codeberg.illusionclient.feature.config.api.ColorPicker;
 import org.codeberg.illusionclient.feature.config.api.Option;
-import org.codeberg.illusionclient.feature.ui.Draw;
 
 import java.awt.*;
+
+import static org.codeberg.illusionclient.feature.ui.Ui.CANVAS;
 
 public class ColorComponent extends OptionComponent {
 	private static final int BOX_HEIGHT = 80;
@@ -32,8 +33,8 @@ public class ColorComponent extends OptionComponent {
 	}
 
 	private static void cursor(int centerX, int centerY, int color) {
-		Draw.rounded(centerX - 6, centerY - 6, 12, 12, 6.0F, -1);
-		Draw.rounded(centerX - 4, centerY - 4, 8, 8, 4.0F, color);
+		CANVAS.rounded(centerX - 6, centerY - 6, 12, 12, 6.0F, -1);
+		CANVAS.rounded(centerX - 4, centerY - 4, 8, 8, 4.0F, color);
 	}
 
 	private static float fraction(int offset, int size) {
@@ -68,34 +69,34 @@ public class ColorComponent extends OptionComponent {
 		}
 
 		row(option.name, mouseX, mouseY);
-		Draw.rounded(right() - 12, y + 6, 12, 12, 3.0F, option.<Color>get().getRGB());
+		CANVAS.rounded(right() - 12, y + 6, 12, 12, 3.0F, option.<Color>get().getRGB());
 		if (!open) return;
 
 		int hue = Color.HSBtoRGB(hsb[0], 1.0F, 1.0F);
-		Draw.roundedGradient(boxX, boxY, boxWidth, BOX_HEIGHT - BOX_RADIUS, BOX_RADIUS, 0.0F, -1, hue, -1, hue);
-		Draw.roundedGradient(boxX, boxY, boxWidth, BOX_HEIGHT, BOX_RADIUS, BOX_RADIUS, 0, 0, 0xFF000000, 0xFF000000);
+		CANVAS.roundedGradient(boxX, boxY, boxWidth, BOX_HEIGHT - BOX_RADIUS, BOX_RADIUS, 0.0F, -1, hue, -1, hue);
+		CANVAS.roundedGradient(boxX, boxY, boxWidth, BOX_HEIGHT, BOX_RADIUS, BOX_RADIUS, 0, 0, 0xFF000000, 0xFF000000);
 		cursor(boxX + BOX_RADIUS + (int) (hsb[1] * (boxWidth - BOX_RADIUS * 2)),
 			boxY + BOX_RADIUS + (int) ((1.0F - hsb[2]) * (BOX_HEIGHT - BOX_RADIUS * 2)), option.<Color>get().getRGB());
 
 		int hueX = boxX + HUE_RADIUS;
 		int hueWidth = boxWidth - HUE_RADIUS * 2;
-		Draw.rounded(boxX, hueY, HUE_HEIGHT, HUE_HEIGHT, HUE_RADIUS, 0xFFFF0000);
-		Draw.rounded(boxX + hueWidth, hueY, HUE_HEIGHT, HUE_HEIGHT, HUE_RADIUS, 0xFFFF0000);
+		CANVAS.rounded(boxX, hueY, HUE_HEIGHT, HUE_HEIGHT, HUE_RADIUS, 0xFFFF0000);
+		CANVAS.rounded(boxX + hueWidth, hueY, HUE_HEIGHT, HUE_HEIGHT, HUE_RADIUS, 0xFFFF0000);
 		for (int i = 0; i < HUE_SEGMENTS; i++) {
 			int left = hueX + hueWidth * i / HUE_SEGMENTS;
 			int right = hueX + hueWidth * (i + 1) / HUE_SEGMENTS;
 			int from = HUES[i];
 			int to = HUES[i + 1];
-			Draw.gradient(left, hueY, right - left, HUE_HEIGHT, from, to, from, to);
+			CANVAS.gradient(left, hueY, right - left, HUE_HEIGHT, from, to, from, to);
 		}
 		cursor(hueX + (int) (hsb[0] * hueWidth), hueY + HUE_RADIUS, hue);
 		if (!hasAlpha) return;
 
 		int opaque = option.<Color>get().getRGB() | 0xFF000000;
 		int clear = opaque & 0xFFFFFF;
-		Draw.rounded(boxX, alphaY, HUE_HEIGHT, HUE_HEIGHT, HUE_RADIUS, clear);
-		Draw.rounded(boxX + hueWidth, alphaY, HUE_HEIGHT, HUE_HEIGHT, HUE_RADIUS, opaque);
-		Draw.gradient(hueX, alphaY, hueWidth, HUE_HEIGHT, clear, opaque, clear, opaque);
+		CANVAS.rounded(boxX, alphaY, HUE_HEIGHT, HUE_HEIGHT, HUE_RADIUS, clear);
+		CANVAS.rounded(boxX + hueWidth, alphaY, HUE_HEIGHT, HUE_HEIGHT, HUE_RADIUS, opaque);
+		CANVAS.gradient(hueX, alphaY, hueWidth, HUE_HEIGHT, clear, opaque, clear, opaque);
 		cursor(hueX + (int) (alpha * hueWidth), alphaY + HUE_RADIUS, option.<Color>get().getRGB());
 	}
 

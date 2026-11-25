@@ -105,7 +105,7 @@ final class InstancedBoxes {
 				}
 			}
 		}
-		FloatBuffer rect = BufferUtils.createFloatBuffer(8).put(new float[]{0, 0, 1, 0, 0, 1, 1, 1});
+		FloatBuffer rect = BufferUtils.createFloatBuffer(8).put(new float[]{0, 0, 0, 1, 1, 0, 1, 1});
 
 		cubeMesh = staticBuffer(cube.flip());
 		rectMesh = staticBuffer(rect.flip());

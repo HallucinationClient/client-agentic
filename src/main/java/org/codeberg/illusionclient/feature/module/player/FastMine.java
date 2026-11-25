@@ -8,7 +8,7 @@ import org.codeberg.illusionclient.feature.module.api.Description;
 import org.codeberg.illusionclient.feature.module.api.Module;
 import org.codeberg.illusionclient.feature.module.api.ModuleInfo;
 
-@ModuleInfo(name = "Fast Mine", category = Category.PLAYER)
+@ModuleInfo(name = "Fast mine", category = Category.PLAYER)
 @Description("Mines blocks faster and shortens the pause after breaking one.")
 public class FastMine extends Module {
 	@Description("Multiplies mining speed. Vanilla servers accept up to 1.42x.")
@@ -16,11 +16,11 @@ public class FastMine extends Module {
 	public float speed = 1.0F;
 
 	@Description("Ticks to wait after breaking a block. Vanilla waits 5.")
-	@Slider(value = "Break Delay", min = 0.0F, max = 5.0F)
+	@Slider(value = "Break delay", min = 0.0F, max = 5.0F)
 	public float breakDelay = 5.0F;
 
 	@Description("Counts the break delay down even while not mining.")
-	@Check("Always Decrease Break Delay")
+	@Check("Always decrease break delay")
 	public boolean alwaysDecrease = true;
 
 	@Override

@@ -1,13 +1,20 @@
 package org.codeberg.illusionclient.feature.ui.component;
 
 import org.codeberg.illusionclient.feature.config.api.Option;
-import org.codeberg.illusionclient.feature.ui.Draw;
+import org.codeberg.illusionclient.ui.Animation;
+import org.codeberg.illusionclient.ui.Easing;
+import org.codeberg.illusionclient.ui.Tones;
 
 import java.util.LinkedHashSet;
 import java.util.Set;
 
+import static org.codeberg.illusionclient.feature.ui.Ui.CANVAS;
+import static org.codeberg.illusionclient.feature.ui.Ui.LABEL;
+import static org.codeberg.illusionclient.feature.ui.Ui.colors;
+
 public class MultiSelectComponent extends OptionComponent {
 	private boolean open;
+	private Animation[] rows = new Animation[0];
 
 	public MultiSelectComponent(Option option) {
 		super(option);
@@ -30,12 +37,18 @@ public class MultiSelectComponent extends OptionComponent {
 		if (!open) return;
 
 		String[] choices = option.choices();
+		if (rows.length != choices.length * 2) {
+			rows = new Animation[choices.length * 2];
+			for (int i = 0; i < rows.length; i++) rows[i] = new Animation(i % 2 == 0 ? 100 : 120, Easing.OUT_CUBIC, i % 2 == 0 || !selected.contains(choices[i / 2]) ? 0.0F : 1.0F);
+		}
 		for (int i = 0; i < choices.length; i++) {
 			int rowY = y + HEIGHT * (i + 1);
 			boolean hovered = mouseX >= x && mouseX < x + width && mouseY >= rowY && mouseY < rowY + HEIGHT;
-			Draw.rounded(x, rowY, width, HEIGHT, 0.0F, bottom && i == choices.length - 1 ? RADIUS : 0.0F, hovered ? Draw.CONTAINER_HIGH : Draw.CONTAINER);
-			Draw.text(choices[i], left() + indent + PADDING, Draw.textY(rowY, HEIGHT), Draw.MUTED);
-			CheckComponent.drawSwitch(right() - CheckComponent.SWITCH_WIDTH, rowY + (HEIGHT - CheckComponent.SWITCH_HEIGHT) / 2, selected.contains(choices[i]));
+			int fill = Tones.mix(colors().container(), colors().containerHigh(), rows[i * 2].animate(hovered ? 1.0F : 0.0F));
+			CANVAS.rounded(x, rowY, width, HEIGHT, 0.0F, bottom && i == choices.length - 1 ? RADIUS : 0.0F, fill);
+			CANVAS.text(choices[i], left() + indent + PADDING, CANVAS.textY(rowY, HEIGHT, LABEL), colors().muted(), LABEL);
+			float checked = rows[i * 2 + 1].animate(selected.contains(choices[i]) ? 1.0F : 0.0F);
+			CheckComponent.drawSwitch(right() - CheckComponent.SWITCH_WIDTH, rowY + (HEIGHT - CheckComponent.SWITCH_HEIGHT) / 2, checked);
 		}
 	}
 

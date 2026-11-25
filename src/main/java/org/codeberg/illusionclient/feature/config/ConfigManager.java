@@ -9,6 +9,8 @@ import org.codeberg.illusionclient.IllusionClient;
 import org.codeberg.illusionclient.feature.config.api.*;
 import org.codeberg.illusionclient.feature.module.api.Category;
 import org.codeberg.illusionclient.feature.module.api.Module;
+import org.codeberg.illusionclient.feature.module.combat.AimAssist;
+import org.codeberg.illusionclient.feature.module.combat.KillAura;
 import org.codeberg.illusionclient.feature.module.profiles.ProfileModule;
 import org.codeberg.illusionclient.feature.module.tags.TagModule;
 import org.codeberg.illusionclient.feature.module.visual.Notifications;
@@ -26,6 +28,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -45,7 +48,7 @@ public final class ConfigManager {
 	private static final String PROFILES_KEY = "profiles";
 	public static final String DEFAULT_PROFILE = "Default";
 	private static final String RESERVED_CHARACTERS = "\\/:*?\"<>|";
-	private static final Map<String, String> RENAMED_LABELS = Map.of("Randomize Inventory", "Randomize Inventory Speed");
+	private static final Map<String, String> RENAMED_LABELS = Map.of("Randomize inventory", "Randomize Inventory Speed");
 	private static final List<Consumer<JsonObject>> MIGRATIONS = List.of(
 		ConfigManager::keyByFieldName,
 		ConfigManager::keyByClassName,
@@ -56,7 +59,12 @@ public final class ConfigManager {
 		ConfigManager::pingFixAsModule,
 		ConfigManager::pauseDurationAsAttackDelay,
 		ConfigManager::keepBinds,
-		ConfigManager::aimAssistAcceleration
+		ConfigManager::aimAssistAcceleration,
+		ConfigManager::rotationAcceleration,
+		ConfigManager::modeOptionKeys,
+		ConfigManager::autoRodAsAutoProjectiles,
+		ConfigManager::overlayCase,
+		ConfigManager::autoToolSwapBack
 	);
 	private static final int VERSION = MIGRATIONS.size();
 
@@ -74,7 +82,7 @@ public final class ConfigManager {
 
 	private static void keyByFieldName(JsonObject root) {
 		for (Module module : IllusionClient.MODULES.modules) {
-			JsonElement entry = root.get(module.name);
+			JsonElement entry = root.get(keyIgnoringCase(root, module.name));
 			if (entry == null || !entry.isJsonObject()) continue;
 
 			JsonElement settings = entry.getAsJsonObject().get("settings");
@@ -82,8 +90,8 @@ public final class ConfigManager {
 
 			JsonObject labelled = settings.getAsJsonObject();
 			JsonObject keyed = new JsonObject();
-			for (Option option : module.options) {
-				JsonElement value = labelled.get(option.name);
+			for (Option option : module.options()) {
+				JsonElement value = labelled.get(keyIgnoringCase(labelled, option.name));
 				if (value == null && RENAMED_LABELS.containsKey(option.name)) {
 					value = labelled.get(RENAMED_LABELS.get(option.name));
 				}
@@ -96,10 +104,17 @@ public final class ConfigManager {
 	private static void keyByClassName(JsonObject root) {
 		Map<String, JsonElement> entries = new HashMap<>();
 		for (Module module : IllusionClient.MODULES.modules) {
-			JsonElement entry = root.remove(module.name);
+			JsonElement entry = root.remove(keyIgnoringCase(root, module.name));
 			if (entry != null) entries.put(module.key, entry);
 		}
 		entries.forEach(root::add);
+	}
+
+	private static String keyIgnoringCase(JsonObject object, String name) {
+		for (String key : object.keySet()) {
+			if (key.equalsIgnoreCase(name)) return key;
+		}
+		return name;
 	}
 
 	private static void weaponsAsSelections(JsonObject root) {
@@ -151,6 +166,62 @@ public final class ConfigManager {
 		settings.addProperty("acceleration", old.equals("Linear") ? 0.0F : 100.0F);
 	}
 
+	private static void rotationAcceleration(JsonObject root) {
+		for (Module module : IllusionClient.MODULES.modules) {
+			if (module.options().stream().noneMatch(option -> option.key.equals("turnMode")) || !(root.get(module.key) instanceof JsonObject entry)
+				|| !(entry.get("settings") instanceof JsonObject settings)) continue;
+
+			if ((module instanceof KillAura || module instanceof AimAssist) && settings.remove("mode") instanceof JsonPrimitive mode) {
+				settings.add("turnMode", mode);
+			}
+			if (!(settings.get("turnMode") instanceof JsonPrimitive mode)) continue;
+
+			String old = mode.getAsString();
+			if (!old.equals("Regular") && !old.equals("Linear")) continue;
+			settings.addProperty("turnMode", "Smooth");
+			settings.addProperty("acceleration", old.equals("Linear") ? 0.0F : 100.0F);
+		}
+	}
+
+	private static void modeOptionKeys(JsonObject root) {
+		renameSetting(root, "TimerRange", "legitDuration", "Legit.duration");
+		renameSetting(root, "SprintReset", "dynamicStopDuration", "Dynamic.stopDuration");
+		for (Module module : IllusionClient.MODULES.modules) {
+			if (!(root.get(module.key) instanceof JsonObject entry) || !(entry.get("settings") instanceof JsonObject settings)) continue;
+
+			Set<String> moved = new HashSet<>();
+			for (Option option : module.options()) {
+				int dot = option.key.lastIndexOf('.');
+				if (dot < 0) continue;
+				String old = option.key.substring(dot + 1);
+				if (settings.has(old) && !settings.has(option.key)) {
+					settings.add(option.key, settings.get(old).deepCopy());
+					moved.add(old);
+				}
+			}
+			moved.forEach(settings::remove);
+		}
+	}
+
+	private static void overlayCase(JsonObject root) {
+		if (!(root.get("ModOverlay") instanceof JsonObject entry) || !(entry.get("settings") instanceof JsonObject settings)
+			|| !(settings.remove("lowercase") instanceof JsonPrimitive lowercase) || lowercase.getAsBoolean()) return;
+
+		settings.addProperty("nameCase", "Headline");
+		settings.addProperty("detailsCase", "Sentence");
+	}
+
+	private static void autoToolSwapBack(JsonObject root) {
+		renameSetting(root, "AutoTool", "switchBack", "swapBack");
+	}
+
+	private static void renameSetting(JsonObject root, String module, String from, String to) {
+		if (root.get(module) instanceof JsonObject entry && entry.get("settings") instanceof JsonObject settings
+			&& settings.remove(from) instanceof JsonElement value && !settings.has(to)) {
+			settings.add(to, value);
+		}
+	}
+
 	private static void keepBinds(JsonObject root) {
 		if (!(root.get(PROFILES_KEY) instanceof JsonObject entries)) return;
 		JsonPrimitive binds = new JsonPrimitive(ProfileModule.BINDS);
@@ -174,6 +245,20 @@ public final class ConfigManager {
 		}
 	}
 
+	private static void autoRodAsAutoProjectiles(JsonObject root) {
+		if (root.get(STATS_KEY) instanceof JsonObject stats && stats.get("toggles") instanceof JsonObject toggles && toggles.has("AutoRod")) {
+			toggles.add("AutoProjectiles", toggles.remove("AutoRod"));
+		}
+
+		if (!(root.remove("AutoRod") instanceof JsonObject entry)) return;
+		root.add("AutoProjectiles", entry);
+		JsonObject settings = entry.get("settings") instanceof JsonObject existing ? existing : new JsonObject();
+		JsonArray items = new JsonArray();
+		items.add("Fishing Rod");
+		settings.add("items", items);
+		entry.add("settings", settings);
+	}
+
 	private static JsonArray selected(JsonObject settings, Map<String, String> checks) {
 		JsonArray selected = new JsonArray();
 		checks.forEach((key, name) -> {
@@ -195,7 +280,7 @@ public final class ConfigManager {
 	private static void load(Module module, JsonObject entry) {
 		JsonElement settings = entry.get("settings");
 		if (settings != null && settings.isJsonObject()) {
-			for (Option option : module.options) {
+			for (Option option : module.options()) {
 				JsonElement value = settings.getAsJsonObject().get(option.key);
 				if (value != null) guarded(module, option.key, () -> option.set(read(value, option)));
 			}
@@ -308,7 +393,7 @@ public final class ConfigManager {
 
 	private static JsonObject write(Module module) {
 		JsonObject settings = new JsonObject();
-		for (Option option : module.options) {
+		for (Option option : module.options()) {
 			Object value = option.get();
 			settings.add(option.key, value instanceof Color color
 				? new JsonPrimitive(color.getRGB())
@@ -323,7 +408,7 @@ public final class ConfigManager {
 		return entry;
 	}
 
-	private static JsonObject writeModules() {
+	public static JsonObject writeModules() {
 		JsonObject root = new JsonObject();
 		for (Module module : IllusionClient.MODULES.modules) {
 			if (!(module instanceof ProfileModule || module instanceof TagModule)) root.add(module.key, write(module));
@@ -558,10 +643,6 @@ public final class ConfigManager {
 		return defaults.deepCopy();
 	}
 
-	public JsonObject snapshot() {
-		return writeModules();
-	}
-
 	public synchronized void loadProfile(String name) {
 		Set<String> keep = kept(name);
 		if (name.equals(DEFAULT_PROFILE)) {
@@ -573,6 +654,10 @@ public final class ConfigManager {
 				JsonObject settings = JsonParser.parseReader(reader).getAsJsonObject();
 				autoSoupAsAutoHeal(settings);
 				aimAssistAcceleration(settings);
+				rotationAcceleration(settings);
+				modeOptionKeys(settings);
+				overlayCase(settings);
+				autoToolSwapBack(settings);
 				loadModules(settings, keep);
 			} catch (IOException | RuntimeException e) {
 				LOGGER.error("Failed to load profile {}", name, e);

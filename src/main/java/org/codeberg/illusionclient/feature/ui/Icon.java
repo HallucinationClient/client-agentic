@@ -2,6 +2,11 @@ package org.codeberg.illusionclient.feature.ui;
 
 import net.minecraft.resource.Identifier;
 import org.codeberg.illusionclient.feature.module.api.Category;
+import org.codeberg.illusionclient.feature.module.client.ClickGuiModule;
+import org.codeberg.illusionclient.ui.Texture;
+import org.codeberg.illusionclient.ui.ornithe.MinecraftBackend;
+
+import static org.codeberg.illusionclient.feature.ui.Ui.CANVAS;
 
 public enum Icon {
 	HOME("home", 8, 8),
@@ -23,11 +28,11 @@ public enum Icon {
 	}
 
 	public final int width, height;
-	private final Identifier texture, smooth;
+	private final Texture texture, smooth;
 
 	Icon(String name, int width, int height) {
-		this.texture = new Identifier("illusion", "textures/gui/icons/" + name + ".png");
-		this.smooth = new Identifier("illusion", "textures/gui/icons/smooth/" + name + ".png");
+		this.texture = MinecraftBackend.texture(new Identifier("illusion", "textures/gui/icons/" + name + ".png"));
+		this.smooth = MinecraftBackend.texture(new Identifier("illusion", "textures/gui/icons/smooth/" + name + ".png"));
 		this.width = width;
 		this.height = height;
 	}
@@ -37,6 +42,6 @@ public enum Icon {
 	}
 
 	public void draw(int x, int y, int color) {
-		Draw.texture(Draw.smooth() ? smooth : texture, x, y, width, height, color);
+		CANVAS.texture(CANVAS.font() == ClickGuiModule.INTER ? smooth : texture, x, y, width, height, color);
 	}
 }

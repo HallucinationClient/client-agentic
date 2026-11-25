@@ -11,15 +11,19 @@ import org.codeberg.illusionclient.feature.config.ConfigManager;
 import org.codeberg.illusionclient.feature.module.profiles.CreateProfile;
 import org.codeberg.illusionclient.feature.module.profiles.GenerateProfile;
 import org.codeberg.illusionclient.feature.module.profiles.ProfileModule;
-import org.codeberg.illusionclient.feature.ui.Draw;
-import org.codeberg.illusionclient.feature.ui.Tooltip;
 import org.codeberg.illusionclient.util.SwapHook;
+import org.codeberg.illusionclient.ui.Tones;
 import org.lwjgl.input.Keyboard;
 
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+
+import static org.codeberg.illusionclient.feature.ui.Ui.CANVAS;
+import static org.codeberg.illusionclient.feature.ui.Ui.TOOLTIP;
+import static org.codeberg.illusionclient.feature.ui.Ui.LABEL;
+import static org.codeberg.illusionclient.feature.ui.Ui.colors;
 
 public class ModuleComponent extends Group {
 	public static final int KEY_HEIGHT = 14;
@@ -49,39 +53,44 @@ public class ModuleComponent extends Group {
 		return hovered ? "None" : null;
 	}
 
-	public static int fill(Module module, boolean hovered) {
-		if (module.isEnabled()) return hovered ? Draw.PRIMARY_CONTAINER_HOVER : Draw.PRIMARY_CONTAINER;
-		return hovered ? Draw.CONTAINER_HIGHEST : Draw.CONTAINER_HIGH;
+	public static int fill(float hover, float enabled) {
+		int off = Tones.mix(colors().containerHigh(), colors().containerHighest(), hover);
+		int on = Tones.mix(colors().primaryContainer(), colors().primaryContainerHover(), hover);
+		return Tones.mix(off, on, enabled);
+	}
+
+	public static int label(float enabled) {
+		return Tones.mix(colors().text(), colors().onPrimaryContainer(), enabled);
 	}
 
 	public static int keyWidth(String label) {
-		return Draw.width(label) + 10;
+		return CANVAS.width(label, LABEL) + 10;
 	}
 
 	public static void drawKey(int x, int y, String label, boolean listening, boolean bound, boolean hovered) {
 		int fill, color;
 		if (listening) {
-			fill = Draw.PRIMARY_CONTAINER;
-			color = Draw.ON_PRIMARY_CONTAINER;
+			fill = colors().primaryContainer();
+			color = colors().onPrimaryContainer();
 		} else if (bound) {
-			fill = Draw.TERTIARY_CONTAINER;
-			color = Draw.ON_TERTIARY_CONTAINER;
+			fill = colors().tertiaryContainer();
+			color = colors().onTertiaryContainer();
 		} else {
-			fill = hovered ? Draw.CONTAINER_HIGH : Draw.CONTAINER;
-			color = hovered ? Draw.TEXT : Draw.FAINT;
+			fill = hovered ? colors().containerHigh() : colors().container();
+			color = hovered ? colors().text() : colors().faint();
 		}
-		Draw.rounded(x, y, keyWidth(label), KEY_HEIGHT, 4.0F, fill);
-		Draw.text(label, x + 5, Draw.textY(y, KEY_HEIGHT), color);
+		CANVAS.rounded(x, y, keyWidth(label), KEY_HEIGHT, 4.0F, fill);
+		CANVAS.text(label, x + 5, CANVAS.textY(y, KEY_HEIGHT, LABEL), color, LABEL);
 	}
 
 	public static void drawTag(int x, int y, String tag) {
 		boolean partial = tag.equals("Semi");
-		Draw.rounded(x, y, keyWidth(tag), KEY_HEIGHT, 4.0F, switch (tag) {
+		CANVAS.rounded(x, y, keyWidth(tag), KEY_HEIGHT, 4.0F, switch (tag) {
 			case "Closet" -> OBS_HIDDEN;
 			case "Semi" -> OBS_PARTIAL;
 			default -> OBS_VISIBLE;
 		});
-		Draw.text(tag, x + 5, Draw.textY(y, KEY_HEIGHT), partial ? OBS_PARTIAL_TEXT : OBS_TEXT);
+		CANVAS.text(tag, x + 5, CANVAS.textY(y, KEY_HEIGHT, LABEL), partial ? OBS_PARTIAL_TEXT : OBS_TEXT, LABEL);
 	}
 
 	public static int obsMarkerSpace(Module module, int gap) {
@@ -94,16 +103,16 @@ public class ModuleComponent extends Group {
 		ObsHidden info = module.obsHidden;
 		int width = keyWidth(OBS);
 		int left = right - width;
-		Draw.rounded(left, y, width, KEY_HEIGHT, 4.0F, switch (info.value()) {
+		CANVAS.rounded(left, y, width, KEY_HEIGHT, 4.0F, switch (info.value()) {
 			case YES -> OBS_HIDDEN;
 			case PARTIAL -> OBS_PARTIAL;
 			case NO -> OBS_VISIBLE;
 		});
-		Draw.text(OBS, left + 5, Draw.textY(y, KEY_HEIGHT), info.value() == ObsHidden.Level.PARTIAL ? OBS_PARTIAL_TEXT : OBS_TEXT);
+		CANVAS.text(OBS, left + 5, CANVAS.textY(y, KEY_HEIGHT, LABEL), info.value() == ObsHidden.Level.PARTIAL ? OBS_PARTIAL_TEXT : OBS_TEXT, LABEL);
 		if (mouseX >= left && mouseX < right && mouseY >= y && mouseY < y + KEY_HEIGHT) {
-			Tooltip.pin(switch (info.value()) {
+			TOOLTIP.pin(switch (info.value()) {
 				case YES -> "Hidden from OBS while OBS Proof is on.";
-				case PARTIAL -> "Hidden from OBS while OBS Proof is on, unless " + info.unless() + " is enabled.";
+				case PARTIAL -> "Hidden from OBS while OBS Proof is on, unless " + IllusionClient.MODULES.get(ClickGuiModule.class).settingLabel(info.unless()) + " is enabled.";
 				case NO -> "OBS Proof can't hide this module. It still shows up on stream.";
 			});
 		}
@@ -117,7 +126,7 @@ public class ModuleComponent extends Group {
 	public static List<Component> options(Module module) {
 		List<Component> components = new ObjectArrayList<>();
 		SectionComponent section = null;
-		for (Option option : module.options) {
+		for (Option option : module.options()) {
 			Component component = switch (option.info) {
 				case Check _ -> new CheckComponent(option);
 				case Slider _ -> new SliderComponent(option);
@@ -135,7 +144,7 @@ public class ModuleComponent extends Group {
 		}
 		if (module instanceof ClickGuiModule gui) {
 			components.add(new ButtonComponent("Positions", "Reset", gui::resetPositions));
-			components.add(new ButtonComponent("Config Folder", "Open", IllusionClient.CONFIG::openFolder));
+			components.add(new ButtonComponent("Config folder", "Open", IllusionClient.CONFIG::openFolder));
 		}
 		if (module instanceof CreateProfile) {
 			TextInputComponent name = new TextInputComponent("Name", "Optional", IllusionClient.CONFIG::createNamedProfile);
@@ -151,7 +160,7 @@ public class ModuleComponent extends Group {
 			components.add(new TextInputComponent("Rename", profile.profile, name -> IllusionClient.CONFIG.renameProfile(profile.profile, name)));
 			components.add(new InfoComponent("Created", () -> date(profile.created)));
 			components.add(new InfoComponent("Updated", () -> date(profile.updated)));
-			components.add(new ButtonComponent("Current Settings", "Save", () -> IllusionClient.CONFIG.saveProfile(profile.profile)));
+			components.add(new ButtonComponent("Current settings", "Save", () -> IllusionClient.CONFIG.saveProfile(profile.profile)));
 			components.add(new ButtonComponent("Profile", "Delete", () -> IllusionClient.CONFIG.deleteProfile(profile.profile)));
 		}
 		if (module.bindable) components.add(new KeybindComponent(module));
@@ -161,9 +170,9 @@ public class ModuleComponent extends Group {
 	@Override
 	protected void renderHeader(int mouseX, int mouseY) {
 		boolean hovered = hovered(mouseX, mouseY);
-		if (hovered) Tooltip.show(description);
+		if (hovered) showTooltip(description);
 
-		Draw.rounded(x, y, width, HEIGHT, RADIUS, headerRadius(), fill(module, hovered));
+		CANVAS.rounded(x, y, width, HEIGHT, RADIUS, headerRadius(), fill(hover.animate(hovered ? 1.0F : 0.0F), module.isEnabled() ? 1.0F : 0.0F));
 
 		int textRight = drawObsMarker(module, right(), y + (HEIGHT - KEY_HEIGHT) / 2, mouseX, mouseY, 6);
 		boolean listening = KeybindComponent.listening(module);
@@ -184,8 +193,8 @@ public class ModuleComponent extends Group {
 			textRight = holdLeft - 6;
 		}
 
-		String name = Draw.ellipsize(module.name, textRight - x - PADDING, Draw.Weight.MEDIUM);
-		Draw.text(name, x + PADDING, Draw.textY(y, HEIGHT), module.isEnabled() ? Draw.ON_PRIMARY_CONTAINER : Draw.TEXT);
+		String name = CANVAS.ellipsize(module.label(), textRight - x - PADDING, LABEL);
+		CANVAS.text(name, x + PADDING, CANVAS.textY(y, HEIGHT, LABEL), module.isEnabled() ? colors().onPrimaryContainer() : colors().text(), LABEL);
 	}
 
 	@Override

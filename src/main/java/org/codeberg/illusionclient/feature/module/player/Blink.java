@@ -32,19 +32,19 @@ public class Blink extends Module {
 	public String direction = "Outbound";
 
 	@Description("Turns Blink off after this long. You can still turn it off sooner.")
-	@Slider(value = "Maximum Duration (s)", min = 0.1F, max = 20.0F)
+	@Slider(value = "Maximum duration (s)", min = 0.1F, max = 20.0F)
 	public float maximumDuration = 5.0F;
 
 	@Description("Turns off when you attack.")
-	@Check("Disable On Attack")
+	@Check("Disable on attack")
 	public boolean disableOnAttack = true;
 
 	@Description("Turns off when you right click a block.")
-	@Check("Disable On Block Interact")
+	@Check("Disable on block interact")
 	public boolean disableOnBlockInteract = false;
 
 	@Description("Turns off when you start breaking a block.")
-	@Check("Disable On Block Dig")
+	@Check("Disable on block dig")
 	public boolean disableOnBlockDig = false;
 
 	private long endsAt;

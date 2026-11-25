@@ -8,7 +8,7 @@ import org.codeberg.illusionclient.feature.module.api.Module;
 import org.codeberg.illusionclient.feature.module.api.ModuleInfo;
 
 @Description("Sets how long combat modules like Hit Select, Criticals and Sprint Reset wait between attacks.")
-@ModuleInfo(name = "Attack Delay", category = Category.CLIENT, bindable = false, toggleable = false)
+@ModuleInfo(name = "Attack delay", category = Category.CLIENT, bindable = false, toggleable = false)
 public class AttackDelay extends Module {
 	@Description("The time between attacks that combat modules plan around.")
 	@Slider(value = "Delay (ms)", min = 0.0F, max = 1000.0F)

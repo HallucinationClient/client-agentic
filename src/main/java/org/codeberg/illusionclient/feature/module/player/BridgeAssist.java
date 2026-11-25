@@ -24,17 +24,19 @@ import org.codeberg.illusionclient.feature.module.api.Category;
 import org.codeberg.illusionclient.feature.module.api.Description;
 import org.codeberg.illusionclient.feature.module.api.Module;
 import org.codeberg.illusionclient.feature.module.api.ModuleInfo;
+import org.codeberg.illusionclient.feature.module.api.SlotSelector;
 import org.codeberg.illusionclient.util.ItemUtils;
 import org.codeberg.illusionclient.util.MoveUtils;
 import org.codeberg.illusionclient.util.NoiseUtils;
 import org.codeberg.illusionclient.util.RotationUtils;
 import org.codeberg.illusionclient.util.SimulatedPlayer;
+import org.codeberg.illusionclient.util.StatUtils;
 import org.codeberg.illusionclient.util.input.InputState;
 import org.codeberg.illusionclient.util.rotation.Rotator;
 
 import java.util.Random;
 
-@ModuleInfo(name = "Bridge Assist", category = Category.PLAYER, aliases = {"Legit Scaffold", "Eagle"})
+@ModuleInfo(name = "Bridge assist", category = Category.PLAYER, aliases = {"Legit Scaffold", "Eagle"})
 @Description("Sneaks for you at block edges.")
 public class BridgeAssist extends Module {
 	private static final float LOOKING_DOWN_PITCH = 65.0F;
@@ -70,11 +72,11 @@ public class BridgeAssist extends Module {
 
 	@Section("General")
 	@Description("How far past the edge before sneaking.")
-	@Slider(value = "Edge Offset", min = 0.0F, max = 0.3F, step = 0.01F)
+	@Slider(value = "Edge offset", min = 0.0F, max = 0.3F, step = 0.01F)
 	public float edgeOffset = 0.24F;
 
 	@Description("Sneak time after you're back on the block.")
-	@Slider(value = "Unsneak Delay", min = 0.0F, max = 300.0F)
+	@Slider(value = "Unsneak delay", min = 0.0F, max = 300.0F)
 	public float unsneakDelay = 85.0F;
 
 	@Description("Varies the edge offset and unsneak delay.")
@@ -85,89 +87,94 @@ public class BridgeAssist extends Module {
 	@Check("Record")
 	public boolean record = false;
 
-	@Section("Misc. Features")
+	@Section("Misc. features")
 	@Description("Swaps to hotbar blocks.")
-	@Combo(value = "Select Blocks", options = {"No", "On depletion", "Always"})
+	@Combo(value = "Select blocks", options = {"No", "On depletion", "Always"})
 	public String selectBlocks = "On depletion";
 
 	@Description("Sneaks as you turn to bridge near an edge, until edge sneaking takes over.")
-	@Check("Pre-Sneak")
+	@Check("Pre-sneak")
 	public boolean preSneak = true;
 
 	@Description("How close to an open edge you need to be for pre-sneak.")
 	@Requires("preSneak")
-	@Slider(value = "Pre-Sneak Distance", min = 0.0F, max = 0.5F)
+	@Slider(value = "Pre-sneak distance", min = 0.0F, max = 0.5F)
 	public float preSneakDistance = 0.3F;
 
 	@Description("Strafes you onto the block diagonal when bridging diagonally backwards.")
-	@Check("Strafe Align")
+	@Check("Strafe align")
 	public boolean strafeAlign = true;
 
-	@Description("Blocks placements that would leave you at the edge and need a second sneak.")
-	@Check("Avoid Double-Sneaking")
+	@Description("Blocks placements that would leave you at the edge and need a second sneak, and keeps you sneaking over the edge until you place.")
+	@Check("Avoid double-sneaking")
 	public boolean avoidDoubleSneaking = true;
 
 	@Description("Blocks placements until you've backed up to the edge on every axis you're moving along.")
-	@Check("Wait For Edge")
+	@Check("Wait for edge")
 	public boolean waitForEdge = false;
 
 	@Description("Lets you place the next block without sneaking first.")
-	@Check("Skip Sneak")
+	@Check("Skip sneak")
 	public boolean skipSneak = false;
 
 	@Section("Diagonal")
 	@Description("Uses its own edge offset and unsneak delay while you face a diagonal.")
-	@Check("Separate Diagonal")
+	@Check("Separate diagonal")
 	public boolean separateDiagonal = false;
 
 	@Description("How far past the edge before sneaking on diagonals.")
 	@Requires("separateDiagonal")
-	@Slider(value = "Diagonal Edge Offset", min = 0.0F, max = 0.3F, step = 0.01F)
+	@Slider(value = "Diagonal edge offset", min = 0.0F, max = 0.3F, step = 0.01F)
 	public float diagonalEdgeOffset = 0.24F;
 
 	@Description("Sneak time after you're back on the block on diagonals.")
 	@Requires("separateDiagonal")
-	@Slider(value = "Diagonal Unsneak Delay", min = 0.0F, max = 300.0F)
+	@Slider(value = "Diagonal unsneak delay", min = 0.0F, max = 300.0F)
 	public float diagonalUnsneakDelay = 85.0F;
 
 	@Description("Slowly turns you onto the exact diagonal while you bridge diagonally and leave the mouse still.")
-	@Check("Yaw Correction")
+	@Check("Yaw correction")
 	public boolean yawCorrection = false;
 
-	@Section("Sneak On Jump")
+	@Description("Only corrects when you're at most this many degrees off the diagonal.")
+	@Requires("yawCorrection")
+	@Slider(value = "Correction range", min = 0.5F, max = DIAGONAL_TOLERANCE, step = 0.5F)
+	public float correctionRange = DIAGONAL_TOLERANCE;
+
+	@Section("Sneak on jump")
 	@Description("Also sneaks at edges while rising from a jump, and on the way down below the jump sneak height.")
-	@Check("Sneak On Jump")
+	@Check("Sneak on jump")
 	public boolean sneakOnJump = true;
 
 	@Description("How high above your takeoff point to start sneaking on the way down.")
 	@Requires("sneakOnJump")
-	@Slider(value = "Jump Sneak Height", min = 0.0F, max = MAX_JUMP_HEIGHT, step = 0.01F)
+	@Slider(value = "Jump sneak height", min = 0.0F, max = MAX_JUMP_HEIGHT, step = 0.01F)
 	public float jumpSneakHeight = 0.0F;
 
 	@Description("Only sneaks in the air while you hold a movement key.")
 	@Requires("sneakOnJump")
-	@Check("Only While Moving")
+	@Check("Only while moving")
 	public boolean onlyWhileMoving = true;
 
 	@Section("Conditions")
 	@Description("Only sneaks at edges with at least this big a drop below.")
-	@Slider(value = "Min Fall Height", min = 1.0F, max = 10.0F, step = 1.0F)
+	@Slider(value = "Min fall height", min = 1.0F, max = 10.0F, step = 1.0F)
 	public float minFallHeight = 1.0F;
 
 	@Description("Only works while you hold sneak, and lets go of it for you away from edges.")
-	@Check("Sneak Key Pressed")
+	@Check("Sneak key pressed")
 	public boolean sneakKeyPressed = false;
 
 	@Description("Only works while you hold blocks.")
-	@Check("Holding Blocks")
+	@Check("Holding blocks")
 	public boolean holdingBlocks = true;
 
 	@Description("Only works while you look down.")
-	@Check("Looking Down")
+	@Check("Looking down")
 	public boolean lookingDown = true;
 
 	@Description("Only works when not pressing forward.")
-	@Check("Not Moving Forward")
+	@Check("Not moving forward")
 	public boolean notMovingForward = true;
 
 	private boolean sneaking;
@@ -204,7 +211,6 @@ public class BridgeAssist extends Module {
 	private boolean sampleDiagonal;
 	private int backTicks;
 	private boolean diagonalBridging;
-	private long lastFrame;
 	private long mouseMovedAt;
 
 	@Override
@@ -272,7 +278,7 @@ public class BridgeAssist extends Module {
 				delay = nextDelay();
 				unsneakTicks = delay;
 			}
-		} else if (edge || holdSneak) {
+		} else if (edge || holdSneak || edgeAhead(player, 0.0F) || avoidDoubleSneaking && sneakedSincePlace && overhanging(player)) {
 			unsneakTicks = delay;
 		} else if (unsneakTicks-- <= 0) {
 			sneaking = false;
@@ -315,7 +321,8 @@ public class BridgeAssist extends Module {
 			holdSneak = reach > 0;
 		}
 		placementTicks = PLACEMENT_TICKS;
-		if (event.click && !skipSneak && !sneakedSincePlace && player.onGround && edgeReach(player, target) >= 0) pendingSneak = true;
+		if (event.click && !skipSneak && !sneakedSincePlace && player.onGround && edgeReach(player, target) >= 0
+			&& open(target.getPos().offset(target.face))) pendingSneak = true;
 		sneakedSincePlace = false;
 		bridged = true;
 		preSneaking = false;
@@ -324,11 +331,11 @@ public class BridgeAssist extends Module {
 	@Listen
 	public void onRender3D(Render3DEvent event) {
 		long now = System.nanoTime();
-		float delta = Math.min(0.1F, (now - lastFrame) / 1.0E9F);
-		lastFrame = now;
+		float delta = event.delta();
 		if (minecraft.mouse.x != 0 || minecraft.mouse.y != 0) mouseMovedAt = now;
 		LocalClientPlayerEntity player = minecraft.player;
-		if (!yawCorrection || !diagonalBridging || player == null || now - mouseMovedAt < MOUSE_IDLE_NANOS) {
+		if (!yawCorrection || !diagonalBridging || player == null || now - mouseMovedAt < MOUSE_IDLE_NANOS
+			|| angleFrom(player.yaw, 90.0F, 45.0F) > correctionRange) {
 			rotator.clearRemainder();
 			return;
 		}
@@ -354,10 +361,7 @@ public class BridgeAssist extends Module {
 			&& inventory.selectedSlot == lastSlot && inventory.getSelectedItem() == null) {
 			slot = ItemUtils.bestBlockSlot(inventory, lastBlock);
 		}
-		if (slot != -1 && slot != inventory.selectedSlot && IllusionClient.MODULES.claimSlot(this)) {
-			inventory.selectedSlot = slot;
-			IllusionClient.MODULES.releaseSlot(this);
-		}
+		if (slot != -1) SlotSelector.switchTo(slot);
 
 		lastBlock = ItemUtils.block(inventory.getSelectedItem());
 		lastSlot = inventory.selectedSlot;
@@ -391,7 +395,7 @@ public class BridgeAssist extends Module {
 			}
 			if (recordedHeights.size() >= MIN_JUMP_SAMPLES) {
 				sneakOnJump = true;
-				jumpSneakHeight = Math.round(Math.clamp(mean(recordedHeights), 0.0F, MAX_JUMP_HEIGHT) / OFFSET_STEP) * OFFSET_STEP;
+				jumpSneakHeight = Math.round(Math.clamp(StatUtils.mean(recordedHeights), 0.0F, MAX_JUMP_HEIGHT) / OFFSET_STEP) * OFFSET_STEP;
 			}
 			record = false;
 			IllusionClient.CONFIG.createProfile("Bridging");
@@ -437,28 +441,16 @@ public class BridgeAssist extends Module {
 	}
 
 	private static boolean noisy(FloatArrayList offsets, FloatArrayList delays) {
-		return deviation(delays, mean(delays)) >= 0.5F || deviation(offsets, mean(offsets)) >= RANDOM_OFFSET_SHIFT / 2.0F;
+		return StatUtils.deviation(delays, StatUtils.mean(delays)) >= 0.5F || StatUtils.deviation(offsets, StatUtils.mean(offsets)) >= RANDOM_OFFSET_SHIFT / 2.0F;
 	}
 
 	private float recordedOffset(FloatArrayList offsets) {
-		float offset = mean(offsets) + (randomize ? RANDOM_OFFSET_SHIFT : 0.0F);
+		float offset = StatUtils.mean(offsets) + (randomize ? RANDOM_OFFSET_SHIFT : 0.0F);
 		return Math.round(Math.clamp(offset, 0.0F, 0.3F) / OFFSET_STEP) * OFFSET_STEP;
 	}
 
 	private static float recordedDelay(FloatArrayList delays) {
-		return Math.round(Math.clamp(mean(delays) * MS_PER_TICK, 0.0F, 300.0F));
-	}
-
-	private static float mean(FloatArrayList values) {
-		float sum = 0.0F;
-		for (int i = 0; i < values.size(); i++) sum += values.getFloat(i);
-		return sum / values.size();
-	}
-
-	private static float deviation(FloatArrayList values, float mean) {
-		float sum = 0.0F;
-		for (int i = 0; i < values.size(); i++) sum += (values.getFloat(i) - mean) * (values.getFloat(i) - mean);
-		return (float) Math.sqrt(sum / values.size());
+		return Math.round(Math.clamp(StatUtils.mean(delays) * MS_PER_TICK, 0.0F, 300.0F));
 	}
 
 	private boolean conditionsMet(LocalClientPlayerEntity player, InputState input) {
@@ -592,6 +584,21 @@ public class BridgeAssist extends Module {
 		if (open(x, y, z - 1)) distance = Math.min(distance, player.z - z);
 		if (open(x, y, z + 1)) distance = Math.min(distance, z + 1 - player.z);
 		return distance;
+	}
+
+	private boolean overhanging(LocalClientPlayerEntity player) {
+		int x = (int) Math.floor(player.x);
+		int y = (int) Math.floor(player.y) - 1;
+		int z = (int) Math.floor(player.z);
+		double half = player.width / 2.0F;
+		return player.velocityX < 0.0D && player.x - x < half && open(x - 1, y, z)
+			|| player.velocityX > 0.0D && x + 1 - player.x < half && open(x + 1, y, z)
+			|| player.velocityZ < 0.0D && player.z - z < half && open(x, y, z - 1)
+			|| player.velocityZ > 0.0D && z + 1 - player.z < half && open(x, y, z + 1);
+	}
+
+	private boolean open(BlockPos pos) {
+		return open(pos.getX(), pos.getY(), pos.getZ());
 	}
 
 	private boolean open(int x, int y, int z) {

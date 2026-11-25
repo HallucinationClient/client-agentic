@@ -12,7 +12,6 @@ import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.HitResult;
-import org.codeberg.illusionclient.IllusionClient;
 import org.codeberg.illusionclient.event.api.Listen;
 import org.codeberg.illusionclient.event.input.InputEvent;
 import org.codeberg.illusionclient.event.world.WorldLoadEvent;
@@ -21,15 +20,17 @@ import org.codeberg.illusionclient.feature.config.api.Slider;
 import org.codeberg.illusionclient.feature.module.api.Category;
 import org.codeberg.illusionclient.feature.module.api.Description;
 import org.codeberg.illusionclient.feature.module.api.ModuleInfo;
-import org.codeberg.illusionclient.feature.module.api.RotatingModule;
+import org.codeberg.illusionclient.feature.module.api.SlotSelector;
+import org.codeberg.illusionclient.feature.module.api.Module;
+import org.codeberg.illusionclient.feature.module.api.Rotation;
 import org.codeberg.illusionclient.feature.module.client.Weapons;
 import org.codeberg.illusionclient.util.CombatUtils;
 import org.codeberg.illusionclient.util.ItemUtils;
 import org.codeberg.illusionclient.util.RotationUtils;
 
-@ModuleInfo(name = "Auto Lava", category = Category.COMBAT)
+@ModuleInfo(name = "Auto lava", category = Category.COMBAT)
 @Description("Places lava from a bucket under opponents to burn and slow them, then picks it back up.")
-public class AutoLava extends RotatingModule {
+public class AutoLava extends Module {
 	private static final double BUCKET_REACH = 5.0D;
 	private static final int MAX_PICKUP_TRIES = 5;
 	private final Minecraft minecraft = Minecraft.getInstance();
@@ -43,7 +44,7 @@ public class AutoLava extends RotatingModule {
 	public float fov = 60.0F;
 
 	@Description("How long the lava stays before it's picked back up.")
-	@Slider(value = "Pickup Delay (ms)", min = 50.0F, max = 2000.0F)
+	@Slider(value = "Pickup delay (ms)", min = 50.0F, max = 2000.0F)
 	public float pickupDelay = 300.0F;
 
 	@Description("Time between placements.")
@@ -51,25 +52,26 @@ public class AutoLava extends RotatingModule {
 	public float cooldown = 1000.0F;
 
 	@Description("Only places while you're falling, so your critical hit overrides the lava damage. Pair with Combat Jump.")
-	@Check("Wait For Critical")
+	@Check("Wait for critical")
 	public boolean waitForCritical = false;
 
 	@Description("Only places while holding a weapon.")
-	@Check("Weapons Only")
+	@Check("Weapons only")
 	public boolean weaponsOnly = true;
 
 	private enum Stage { IDLE, PLACE, PLACED, PICKUP, CONFIRM }
 
 	private Stage stage = Stage.IDLE;
 	private BlockPos cell;
-	private int previousSlot = -1;
 	private int timer;
 	private int confirmTicks;
+	private final Rotation rotation = new Rotation();
+	private final SlotSelector slotSelector = new SlotSelector();
 
 	@Override
 	public void onDisable() {
 		finish();
-		stopRotating();
+		rotation.stopRotating();
 	}
 
 	@Listen
@@ -92,12 +94,12 @@ public class AutoLava extends RotatingModule {
 					finish();
 					return;
 				}
-				if (!aimed()) {
-					if (aimTimedOut()) finish();
+				if (!rotation.aimed()) {
+					if (rotation.aimTimedOut()) finish();
 					return;
 				}
-				useHeldItem(player);
-				timer = Math.max(ticks(pickupDelay), serverTicks());
+				rotation.useHeldItem(player);
+				timer = Math.max(ticks(pickupDelay), rotation.serverTicks());
 				stage = Stage.PLACED;
 			}
 			case PLACED -> {
@@ -111,14 +113,14 @@ public class AutoLava extends RotatingModule {
 					finish();
 					return;
 				}
-				if (!aimed()) {
-					if (aimTimedOut()) finish();
+				if (!rotation.aimed()) {
+					if (rotation.aimTimedOut()) finish();
 					return;
 				}
 				timer++;
-				useHeldItem(player);
-				release();
-				confirmTicks = serverTicks();
+				rotation.useHeldItem(player);
+				rotation.release();
+				confirmTicks = rotation.serverTicks();
 				stage = Stage.CONFIRM;
 			}
 			case CONFIRM -> {
@@ -149,11 +151,9 @@ public class AutoLava extends RotatingModule {
 		if (!replaceable(feet) || replaceable(feet.down()) || new Box(feet, feet.add(1, 1, 1)).intersects(player.getShape())) return;
 
 		Vec3d point = new Vec3d(feet.getX() + 0.5D, feet.getY(), feet.getZ() + 0.5D);
-		if (!visible(player, point, feet.down()) || !IllusionClient.MODULES.claimSlot(this)) return;
+		if (!visible(player, point, feet.down()) || !slotSelector.select(slot)) return;
 
 		cell = feet;
-		previousSlot = player.inventory.selectedSlot;
-		player.inventory.selectedSlot = slot;
 		aim(player, point);
 		stage = Stage.PLACE;
 	}
@@ -170,16 +170,14 @@ public class AutoLava extends RotatingModule {
 		Vec3d eye = player.getEyePosition(1.0F);
 		if (eye.distanceTo(point) > BUCKET_REACH) return false;
 
-		aim(RotationUtils.rotationTo(eye, point));
+		rotation.aim(point);
 		return true;
 	}
 
 	private void finish() {
-		if (previousSlot != -1 && minecraft.player != null) minecraft.player.inventory.selectedSlot = previousSlot;
+		slotSelector.restore();
 		if (stage != Stage.IDLE) timer = ticks(cooldown);
-		IllusionClient.MODULES.releaseSlot(this);
-		release();
-		previousSlot = -1;
+		rotation.release();
 		cell = null;
 		stage = Stage.IDLE;
 	}

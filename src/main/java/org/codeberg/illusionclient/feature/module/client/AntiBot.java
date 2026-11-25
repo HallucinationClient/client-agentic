@@ -17,7 +17,7 @@ import java.util.Set;
 import java.util.WeakHashMap;
 
 @Description("Decides which players count as bots.")
-@ModuleInfo(name = "Anti Bot", category = Category.CLIENT)
+@ModuleInfo(name = "Anti bot", category = Category.CLIENT)
 public class AntiBot extends Module {
 	private static final int MIN_AGE_TICKS = 20;
 	private final Set<PlayerEntity> seenVisible = Collections.newSetFromMap(new WeakHashMap<>());
@@ -27,7 +27,7 @@ public class AntiBot extends Module {
 	@Description("Flags players with an invalid UUID.")
 	public boolean invalidUuid = true;
 
-	@Check("Always Invisible")
+	@Check("Always invisible")
 	@Description("Flags players invisible since spawning.")
 	public boolean alwaysInvisible = true;
 

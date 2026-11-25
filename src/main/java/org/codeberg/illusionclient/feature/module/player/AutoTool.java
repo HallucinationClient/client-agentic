@@ -10,6 +10,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.ShearsItem;
 import net.minecraft.item.SwordItem;
 import net.minecraft.item.ToolItem;
+import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.HitResult;
 import org.codeberg.illusionclient.IllusionClient;
 import org.codeberg.illusionclient.event.player.PlayerTickEvent;
@@ -19,20 +20,15 @@ import org.codeberg.illusionclient.feature.module.api.Category;
 import org.codeberg.illusionclient.feature.module.api.Description;
 import org.codeberg.illusionclient.feature.module.api.Module;
 import org.codeberg.illusionclient.feature.module.api.ModuleInfo;
+import org.codeberg.illusionclient.feature.module.api.SlotSelector;
 
-@ModuleInfo(name = "Auto Tool", category = Category.PLAYER)
+@ModuleInfo(name = "Auto tool", category = Category.PLAYER)
 @Description("Switches to the best tool when you mine a block.")
 public class AutoTool extends Module {
-	private static final float HAND_SPEED = 1.0F;
 	private final Minecraft minecraft = Minecraft.getInstance();
-
 	@Description("How long to mine before switching.")
-	@Slider(value = "Activation Time", min = 0.0F, max = 500.0F)
+	@Slider(value = "Activation time", min = 0.0F, max = 500.0F)
 	public float activationTime = 150.0F;
-
-	@Description("Returns to your previous slot when you stop mining.")
-	@Check("Switch Back")
-	public boolean switchBack = true;
 
 	@Description("Works while holding a sword.")
 	@Check("Sword")
@@ -50,12 +46,16 @@ public class AutoTool extends Module {
 	@Check("Other")
 	public boolean other = true;
 
+	@Description("Switches even when the new tool would not break the block any sooner.")
+	@Check("Swap on equal speed")
+	public boolean swapOnEqualSpeed = false;
+
 	@Description("Only works while you hold sneak.")
 	@Check("Sneaking")
 	public boolean sneaking = false;
 
+	private final SlotSelector slotSelector = new SlotSelector();
 	private int countdown;
-	private int previousSlot = -1;
 	private int toolSlot = -1;
 
 	@Override
@@ -75,14 +75,14 @@ public class AutoTool extends Module {
 		PlayerInventory inventory = player.inventory;
 
 		if (toolSlot != -1 && inventory.selectedSlot != toolSlot) {
-			previousSlot = toolSlot = -1;
-			IllusionClient.MODULES.releaseSlot(this);
+			toolSlot = -1;
+			slotSelector.release();
 			return;
 		}
 		if (toolSlot == -1 && !allowed(inventory.getSelectedItem())) return;
 
-		Block block = target(player);
-		if (block == null) {
+		BlockPos pos = target(player);
+		if (pos == null) {
 			countdown = ticks(activationTime);
 			release();
 			return;
@@ -93,30 +93,40 @@ public class AutoTool extends Module {
 			return;
 		}
 
-		int current = inventory.selectedSlot;
-		int best = -1;
-		float bestSpeed = HAND_SPEED;
-		for (int i = 0; i < PlayerInventory.getHotbarSize(); i++) {
-			int slot = (current + i) % PlayerInventory.getHotbarSize();
-			ItemStack stack = inventory.items[slot];
-			float speed = stack == null ? HAND_SPEED : stack.getMiningSpeed(block);
-			if (speed <= bestSpeed) continue;
-			best = slot;
-			bestSpeed = speed;
-		}
-		if (best == -1 || best == current || !IllusionClient.MODULES.claimSlot(this)) return;
-
-		if (previousSlot == -1) previousSlot = current;
-		inventory.selectedSlot = toolSlot = best;
+		int best = bestSlot(player, pos);
+		if (best == inventory.selectedSlot || !slotSelector.select(best)) return;
+		toolSlot = best;
 	}
 
-	private Block target(LocalClientPlayerEntity player) {
+	private int bestSlot(LocalClientPlayerEntity player, BlockPos pos) {
+		PlayerInventory inventory = player.inventory;
+		Block block = minecraft.world.getBlockState(pos).getBlock();
+		int current = inventory.selectedSlot;
+		int best = current;
+		float bestScore = score(player, block, pos);
+		for (int i = 1; i < PlayerInventory.getHotbarSize(); i++) {
+			inventory.selectedSlot = (current + i) % PlayerInventory.getHotbarSize();
+			float score = score(player, block, pos);
+			if (score <= bestScore) continue;
+			best = inventory.selectedSlot;
+			bestScore = score;
+		}
+		inventory.selectedSlot = current;
+		return best;
+	}
+
+	private float score(LocalClientPlayerEntity player, Block block, BlockPos pos) {
+		float speed = block.getMiningSpeed(player, minecraft.world, pos);
+		return swapOnEqualSpeed ? speed : (float) -Math.ceil(1.0F / speed);
+	}
+
+	private BlockPos target(LocalClientPlayerEntity player) {
 		if (!IllusionClient.INPUT.held(minecraft.options.attackKey) || player.getItemInUse() != null) return null;
 		if (sneaking && !IllusionClient.INPUT.player.sneak) return null;
 
 		HitResult target = minecraft.crosshairTarget;
 		if (target == null || target.type != HitResult.Type.BLOCK) return null;
-		return minecraft.world.getBlockState(target.getPos()).getBlock();
+		return target.getPos();
 	}
 
 	private boolean allowed(ItemStack stack) {
@@ -128,8 +138,7 @@ public class AutoTool extends Module {
 	}
 
 	private void release() {
-		IllusionClient.MODULES.releaseSlot(this);
-		if (switchBack && previousSlot != -1 && minecraft.player != null) minecraft.player.inventory.selectedSlot = previousSlot;
-		previousSlot = toolSlot = -1;
+		slotSelector.restore();
+		toolSlot = -1;
 	}
 }

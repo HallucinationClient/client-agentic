@@ -6,7 +6,6 @@ import net.minecraft.entity.living.player.PlayerInventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import org.codeberg.illusionclient.IllusionClient;
 import org.codeberg.illusionclient.event.api.Listen;
 import org.codeberg.illusionclient.event.player.PlayerTickEvent;
 import org.codeberg.illusionclient.feature.config.api.Check;
@@ -17,22 +16,23 @@ import org.codeberg.illusionclient.feature.module.api.Category;
 import org.codeberg.illusionclient.feature.module.api.Description;
 import org.codeberg.illusionclient.feature.module.api.Module;
 import org.codeberg.illusionclient.feature.module.api.ModuleInfo;
+import org.codeberg.illusionclient.feature.module.api.SlotSelector;
 
 import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 
-@ModuleInfo(name = "Auto Heal", category = Category.PLAYER, aliases = {"AutoSoup", "AutoGapple", "AutoHead"})
+@ModuleInfo(name = "Auto heal", category = Category.PLAYER, aliases = {"AutoSoup", "AutoGapple", "AutoHead"})
 @Description("Eats soup or golden heads from your hotbar when your health gets low.")
 public class AutoHeal extends Module {
 	private final Minecraft minecraft = Minecraft.getInstance();
 
-	@Section("Maximum Health")
+	@Section("Maximum health")
 	@Description("Heals once when your health is at or below this many hearts.")
-	@Slider(value = "Single Use", min = 0.5F, max = 10.0F, step = 0.5F)
+	@Slider(value = "Single use", min = 0.5F, max = 10.0F, step = 0.5F)
 	public float singleUse = 6.0F;
 
 	@Description("Heals twice in a row when a big hit drops you to or below this many hearts.")
-	@Slider(value = "Double Use", min = 0.0F, max = 10.0F, step = 0.5F)
+	@Slider(value = "Double use", min = 0.0F, max = 10.0F, step = 0.5F)
 	public float doubleUse = 3.0F;
 
 	@Section("Delays")
@@ -41,11 +41,11 @@ public class AutoHeal extends Module {
 	public float randomization = 20.0F;
 
 	@Description("Time to wait after your health gets low before switching to a healing item.")
-	@Slider(value = "Before Switching (ms)", min = 0.0F, max = 500.0F)
+	@Slider(value = "Before switching (ms)", min = 0.0F, max = 500.0F)
 	public float beforeSwitching = 50.0F;
 
 	@Description("Time between switching, eating and dropping the bowl.")
-	@Slider(value = "Between Actions (ms)", min = 0.0F, max = 500.0F)
+	@Slider(value = "Between actions (ms)", min = 0.0F, max = 500.0F)
 	public float betweenActions = 50.0F;
 
 	@Description("Time to wait after healing before healing again. Raise it if a second item gets used before the first one registers.")
@@ -54,12 +54,14 @@ public class AutoHeal extends Module {
 
 	@Section("Items")
 	@Description("Drops the empty bowl after each soup. Turn it off on servers that clear bowls for you.")
-	@Check("Drop Bowls")
+	@Check("Drop bowls")
 	public boolean dropBowls = true;
 
 	@Description("The items to eat. Skull eats golden heads in UHC modes.")
 	@MultiSelect(value = "Items", options = {"Soup", "Skull"})
 	public Set<String> items = Set.of("Soup");
+
+	private final SlotSelector slotSelector = new SlotSelector();
 
 	private long nextAt;
 	private long triggerAt;
@@ -67,7 +69,6 @@ public class AutoHeal extends Module {
 	private boolean used;
 	private int remaining;
 	private int usedSlot = -1;
-	private int previousSlot = -1;
 
 	@Override
 	public String details() {
@@ -98,13 +99,12 @@ public class AutoHeal extends Module {
 			}
 			if (now < nextAt) return;
 			if (triggerAt == 0L) triggerAt = now + delay(beforeSwitching);
-			if (now < triggerAt || !IllusionClient.MODULES.claimSlot(this)) return;
+			if (now < triggerAt || !slotSelector.claim()) return;
 
 			triggerAt = 0L;
 			active = true;
 			remaining = hearts <= doubleUse ? 2 : 1;
 			usedSlot = -1;
-			previousSlot = player.inventory.selectedSlot;
 		}
 		if (now < nextAt) return;
 
@@ -130,7 +130,7 @@ public class AutoHeal extends Module {
 		if (inventory.selectedSlot == usedSlot || !matches(inventory.getSelectedItem())) {
 			int slot = next(inventory);
 			if (slot == -1) finish();
-			else inventory.selectedSlot = slot;
+			else slotSelector.select(slot);
 			return;
 		}
 
@@ -159,9 +159,8 @@ public class AutoHeal extends Module {
 	}
 
 	private void finish() {
-		if (previousSlot != -1 && minecraft.player != null) minecraft.player.inventory.selectedSlot = previousSlot;
-		IllusionClient.MODULES.releaseSlot(this);
-		previousSlot = usedSlot = -1;
+		slotSelector.restore();
+		usedSlot = -1;
 		remaining = 0;
 		used = active = false;
 	}

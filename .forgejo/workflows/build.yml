@@ -49,20 +49,3 @@ jobs:
             build/libs/*.jar
             !build/libs/*-sources.jar
           if-no-files-found: error
-
-      - name: Build docs
-        id: docs
-        continue-on-error: true
-        run: ./gradlew docs --no-daemon -Pversion="nightly-${GITHUB_SHA::7}" -Pchannel=nightly
-
-      - name: Publish nightly docs
-        if: github.event_name == 'push' && steps.docs.outcome == 'success'
-        env:
-          TOKEN: ${{ secrets.NIGHTLY_PAGES_TOKEN }}
-          OWNER: ${{ github.repository_owner }}
-        run: |
-          cd build/docs
-          git init -q -b pages
-          git add index.html
-          git -c user.name=forgejo-actions -c user.email=actions@noreply.codeberg.org commit -q -m "docs: nightly ${GITHUB_SHA::7}"
-          git push -f "https://token:${TOKEN}@${GITHUB_SERVER_URL#https://}/${OWNER}/nightly.git" pages
