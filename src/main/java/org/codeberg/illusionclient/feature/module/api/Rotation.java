@@ -11,6 +11,7 @@ import org.codeberg.illusionclient.event.api.Listen;
 import org.codeberg.illusionclient.event.input.InputEvent;
 import org.codeberg.illusionclient.event.render.Render3DEvent;
 import org.codeberg.illusionclient.feature.config.api.Check;
+import org.codeberg.illusionclient.feature.config.api.ColorPicker;
 import org.codeberg.illusionclient.feature.config.api.Combo;
 import org.codeberg.illusionclient.feature.config.api.Requires;
 import org.codeberg.illusionclient.feature.config.api.Section;
@@ -18,14 +19,13 @@ import org.codeberg.illusionclient.feature.config.api.Slider;
 import org.codeberg.illusionclient.util.RotationUtils;
 import org.codeberg.illusionclient.util.render.EspRenderer;
 import org.codeberg.illusionclient.util.rotation.Rotator;
+import java.awt.Color;
 
 public final class Rotation {
 	private static final float AIMED = 2.0F;
 	private static final float RETURNING = 3.0F;
 	private static final int MAX_AIM_TICKS = 40;
 	private static final int SERVER_SLACK_TICKS = 2;
-	private static final double AIM_BOX_RADIUS = 0.05D;
-	private static final int AIM_BOX_COLOR = 0xFF55FF55;
 	private final Minecraft minecraft = Minecraft.getInstance();
 	private final Rotator rotator = new Rotator();
 	private final EspRenderer<Void> renderer = new EspRenderer<>();
@@ -59,10 +59,27 @@ public final class Rotation {
 	@Combo(value = "Rotation strafe", options = {"Silent", "Strict", "Off"})
 	public String strafe = "Silent";
 
+	@Section("Aim point")
 	@Description("Draws a box where the server sees you aiming.")
 	@Requires(value = "rotations", is = "Silent")
 	@Check("Show aim point")
 	public boolean showAimPoint = false;
+
+	@Requires("showAimPoint")
+	@Slider(value = "Aim point radius", min = 0.01F, max = 0.1F)
+	public float aimPointRadius = 0.05F;
+
+	@Requires("showAimPoint")
+	@ColorPicker(value = "Aim point color", alpha = true)
+	public Color aimPointColor = new Color(0xFF55FF55);
+
+	@Requires("showAimPoint")
+	@Check("Outline")
+	public boolean outline = true;
+
+	@Requires("outline")
+	@Slider(value = "Outline Width", min = 0.5F, max = 2.0F)
+	public float outlineWidth = 2.0F;
 
 	public double noiseSeed;
 	private float[] goal;
@@ -217,10 +234,12 @@ public final class Rotation {
 		double distance = eye.distanceTo(point);
 		Vec3d look = RotationUtils.look(IllusionClient.ROTATION.sentYaw(), IllusionClient.ROTATION.sentPitch());
 		double x = eye.x + look.x * distance, y = eye.y + look.y * distance, z = eye.z + look.z * distance;
-		Box box = new Box(x - AIM_BOX_RADIUS, y - AIM_BOX_RADIUS, z - AIM_BOX_RADIUS, x + AIM_BOX_RADIUS, y + AIM_BOX_RADIUS, z + AIM_BOX_RADIUS);
+		double radius = (double) aimPointRadius;
+
+		Box box = new Box(x - radius, y - radius, z - radius, x + radius, y + radius, z + radius);
 		renderer.begin();
-		renderer.box3D(box, AIM_BOX_COLOR);
+		renderer.box3D(box, aimPointColor.getRGB());
 		renderer.end3D();
-		renderer.outline3D(box, AIM_BOX_COLOR, 2.0F);
+		if (outline) renderer.outline3D(box, aimPointColor.getRGB(), outlineWidth);
 	}
 }
