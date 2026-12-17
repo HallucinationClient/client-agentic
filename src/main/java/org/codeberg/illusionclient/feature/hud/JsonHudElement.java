@@ -79,6 +79,12 @@ public final class JsonHudElement implements HudElement {
 		this.parts = parts;
 	}
 
+	public static JsonHudElement parse(JsonObject json, String fallbackId) {
+		List<JsonHudElement> out = new ArrayList<>();
+		read(json, fallbackId, out);
+		return out.isEmpty() ? null : out.getFirst();
+	}
+
 	public static List<JsonHudElement> load(Path folder) {
 		List<JsonHudElement> elements = new ArrayList<>();
 		try {

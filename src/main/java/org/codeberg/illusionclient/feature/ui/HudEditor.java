@@ -55,6 +55,11 @@ public class HudEditor extends ClickGui {
 		return instance != null && instance.isCurrent();
 	}
 
+	public static void reopen() {
+		if (instance == null) instance = new HudEditor();
+		instance.open();
+	}
+
 	@Override
 	public void open() {
 		IllusionClient.HUD.reloadJson();
@@ -201,7 +206,8 @@ public class HudEditor extends ClickGui {
 			CANVAS.rounded(panelRight() - 18, y + 6, 6, 6, 3.0F, elementEnabled(element, state) ? colors().primary() : colors().faint());
 		}
 
-		button(PAD + 6, addButtonY(), PANEL - 12, "+ Add text element");
+		button(PAD + 6, addButtonY(), (PANEL - 16) / 2, "+ Text");
+		button(PAD + 10 + (PANEL - 16) / 2, addButtonY(), (PANEL - 16) / 2, "Custom");
 		button(PAD + 6, reloadY(), PANEL - 12, "Reload addons");
 	}
 
@@ -357,8 +363,13 @@ public class HudEditor extends ClickGui {
 			return;
 		}
 
-		if (inside(mouseX, mouseY, PAD + 6, addButtonY(), PANEL - 12, SETTING)) {
+		if (inside(mouseX, mouseY, PAD + 6, addButtonY(), (PANEL - 16) / 2, SETTING)) {
 			addText();
+			return;
+		}
+
+		if (inside(mouseX, mouseY, PAD + 10 + (PANEL - 16) / 2, addButtonY(), (PANEL - 16) / 2, SETTING)) {
+			new CustomElementCreator().open();
 			return;
 		}
 

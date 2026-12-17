@@ -87,7 +87,7 @@ Position, scale and enabled state are managed by Illusion and stored in `config/
 
 ## JSON HUD elements
 
-Drop `.json` files into `config/illusion/addons`. Illusion loads them on start and whenever the HUD editor opens or its Reload addons button is pressed. No compiler needed.
+Drop `.json` files into `config/illusion/addons`. Illusion loads them on start and whenever the HUD editor opens or its Reload addons button is pressed. No compiler needed. The Custom button in the HUD editor opens a visual element creator; its Save button writes a JSON element into the same folder.
 
 A file contains one element, an array of elements, or `{"elements":[...]}`.
 
