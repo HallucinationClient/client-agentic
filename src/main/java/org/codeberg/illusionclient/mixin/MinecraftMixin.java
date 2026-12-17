@@ -15,6 +15,7 @@ import org.codeberg.illusionclient.event.player.UseDelayEvent;
 import org.codeberg.illusionclient.event.player.UseItemEvent;
 import org.codeberg.illusionclient.event.world.WorldLoadEvent;
 import org.codeberg.illusionclient.feature.module.api.Module;
+import org.codeberg.illusionclient.feature.module.player.bedaura.BedAura;
 import org.codeberg.illusionclient.feature.ui.ClickGui;
 import org.codeberg.illusionclient.util.KeyboardUtils;
 import org.codeberg.illusionclient.util.MouseUtils;
@@ -87,6 +88,11 @@ public class MinecraftMixin {
 	@WrapWithCondition(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;doUse()V", ordinal = 1))
 	private boolean illusion$useItemHeld(Minecraft minecraft) {
 		return illusion$useItem(false);
+	}
+
+	@WrapWithCondition(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;handleMouseDown(Z)V"))
+	private boolean illusion$handleMouseDown(Minecraft minecraft, boolean attacking) {
+		return !BedAura.mining();
 	}
 
 	@Unique

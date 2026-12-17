@@ -7,14 +7,12 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.living.LivingEntity;
 import net.minecraft.entity.living.mob.monster.Monster;
 import net.minecraft.entity.living.player.PlayerEntity;
-import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.HitResult;
 import org.codeberg.illusionclient.IllusionClient;
 import org.codeberg.illusionclient.event.api.Listen;
 import org.codeberg.illusionclient.event.input.InputEvent;
 import org.codeberg.illusionclient.event.player.PickEvent;
-import org.codeberg.illusionclient.event.player.PlayerTickEvent;
 import org.codeberg.illusionclient.event.render.Render3DEvent;
 import org.codeberg.illusionclient.event.world.WorldLoadEvent;
 import org.codeberg.illusionclient.feature.config.api.Check;
@@ -23,14 +21,15 @@ import org.codeberg.illusionclient.feature.config.api.Requires;
 import org.codeberg.illusionclient.feature.config.api.Section;
 import org.codeberg.illusionclient.feature.config.api.Slider;
 import org.codeberg.illusionclient.feature.module.api.Category;
+import org.codeberg.illusionclient.feature.module.api.Clicker;
 import org.codeberg.illusionclient.feature.module.api.Description;
-import org.codeberg.illusionclient.feature.module.api.Module;
 import org.codeberg.illusionclient.feature.module.api.ModuleInfo;
+import org.codeberg.illusionclient.feature.module.api.Module;
+import org.codeberg.illusionclient.feature.module.api.Rotation;
 import org.codeberg.illusionclient.feature.module.client.Weapons;
-import org.codeberg.illusionclient.util.ClickPattern;
+import org.codeberg.illusionclient.mixin.MinecraftAccessor;
 import org.codeberg.illusionclient.util.CombatUtils;
 import org.codeberg.illusionclient.util.RotationUtils;
-import org.codeberg.illusionclient.util.rotation.Rotator;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -38,50 +37,47 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-@ModuleInfo(name = "Kill Aura", category = Category.COMBAT, aliases = {"SilentAura", "MultiAura"})
+@ModuleInfo(name = "Kill aura", category = Category.COMBAT, aliases = {"SilentAura", "MultiAura"})
 @Description("Aims at nearby targets and attacks them.")
 public class KillAura extends Module {
-	private static final float MAX_FRAME_MS = 100.0F;
 	private static final float LEAD_TICKS = 1.0F;
 	private static final float FULL_CIRCLE = 360.0F;
 	private static final double TARGETING_MARGIN = 0.1D;
 	private final Minecraft minecraft = Minecraft.getInstance();
-	private final ClickPattern pattern = new ClickPattern();
-	private final Rotator rotator = new Rotator();
 	private final Set<LivingEntity> visited = new HashSet<>();
 
 	@Section("Targeting")
 	@Description("Targets players.")
-	@Check("Attack Players")
+	@Check("Attack players")
 	public boolean attackPlayers = true;
 
 	@Description("Targets hostile mobs.")
-	@Check("Attack Mobs")
+	@Check("Attack mobs")
 	public boolean attackMobs = false;
 
 	@Description("Single keeps one target, Switch picks the best each tick.")
-	@Combo(value = "Target Mode", options = {"Single", "Switch"})
+	@Combo(value = "Target mode", options = {"Single", "Switch"})
 	public String targetMode = "Switch";
 
 	@Description("Stays on each target this long, then moves to the next one in attack range. 0 always picks the best.")
 	@Requires(value = "targetMode", is = "Switch")
-	@Slider(value = "Switch Delay (ms)", min = 0.0F, max = 1000.0F)
+	@Slider(value = "Switch delay (ms)", min = 0.0F, max = 1000.0F)
 	public float switchDelay = 0.0F;
 
 	@Description("Which target to prefer.")
-	@Combo(value = "Sort By", options = {"Distance", "Health", "Hurt time", "Aim angle"})
+	@Combo(value = "Sort by", options = {"Distance", "Health", "Hurt time", "Aim angle"})
 	public String sortBy = "Distance";
 
 	@Description("Starts aiming at targets within this distance.")
-	@Slider(value = "Aim Range", min = 0.0F, max = 8.0F)
+	@Slider(value = "Aim range", min = 0.0F, max = 8.0F)
 	public float aimRange = 4.5F;
 
 	@Description("Attacks targets within this distance.")
-	@Slider(value = "Attack Range", min = 0.0F, max = 6.0F)
+	@Slider(value = "Attack range", min = 0.0F, max = 6.0F)
 	public float attackRange = 3.0F;
 
 	@Description("Swings at the air within this distance when a hit can't land.")
-	@Slider(value = "Swing Range", min = 0.0F, max = 6.0F)
+	@Slider(value = "Swing range", min = 0.0F, max = 6.0F)
 	public float swingRange = 3.5F;
 
 	@Description("Only targets within this angle of your camera.")
@@ -89,87 +85,59 @@ public class KillAura extends Module {
 	public float fov = FULL_CIRCLE;
 
 	@Section("Aim")
-	@Description("Silent only turns what the server sees, Camera turns your view.")
-	@Combo(value = "Rotations", options = {"Silent", "Camera"})
-	public String rotations = "Silent";
-
-	@Description("Regular eases in, Linear is steady, Lock-on snaps.")
-	@Combo(value = "Mode", options = {"Regular", "Linear", "Lock-on"})
-	public String mode = "Regular";
-
-	@Description("Horizontal turn speed.")
-	@Slider(value = "Horizontal Speed", min = 1.0F, max = 100.0F)
-	public float horizontalSpeed = 60.0F;
-
-	@Description("Vertical turn speed.")
-	@Slider(value = "Vertical Speed", min = 1.0F, max = 100.0F)
-	public float verticalSpeed = 40.0F;
-
 	@Description("Pulls horizontal aim toward the closest edge of the hitbox. 0 is center.")
-	@Slider(value = "Horizontal Multipoint", min = 0.0F, max = 100.0F)
+	@Slider(value = "Horizontal multipoint", min = 0.0F, max = 100.0F)
 	public float horizontalMultipoint = 0.0F;
 
 	@Description("Pulls vertical aim toward the closest edge of the hitbox. 0 is eye height.")
-	@Slider(value = "Vertical Multipoint", min = 0.0F, max = 100.0F)
+	@Slider(value = "Vertical multipoint", min = 0.0F, max = 100.0F)
 	public float verticalMultipoint = 0.0F;
 
 	@Description("Wanders the aim point around the hitbox.")
 	@Slider(value = "Randomization", min = 0.0F, max = 100.0F)
 	public float randomization = 50.0F;
 
-	@Description("How your movement follows the rotation. Silent keeps you moving where you look, Strict moves you along the rotation like vanilla, Off ignores it.")
-	@Requires(value = "rotations", is = "Silent")
-	@Combo(value = "Rotation Strafe", options = {"Silent", "Strict", "Off"})
-	public String strafe = "Silent";
-
-	@Section("Clicking")
-	@Description("Jitter clicks evenly, Butterfly in bursts of two.")
-	@Combo(value = "Click Pattern", options = {"Jitter", "Butterfly"})
-	public String clickPattern = "Jitter";
-
-	@Description("How many clicks per second to aim for.")
-	@Slider(value = "Target CPS", min = 1.0F, max = 25.0F)
-	public float targetCps = 12.0F;
-
-	@Description("Varies click timing to avoid a fixed rhythm.")
-	@Check("Randomize")
-	public boolean randomize = true;
-
-	@Description("Sometimes slows down briefly, like a tired hand.")
-	@Check("Simulate Exhaust")
-	public boolean simulateExhaust = true;
+	private final Clicker clicker = new Clicker();
 
 	@Section("Conditions")
 	@Description("Only works while you hold the attack key.")
-	@Check("Require Mouse Down")
+	@Check("Require mouse down")
 	public boolean requireMouseDown = false;
 
 	@Description("Only attacks while holding a weapon.")
-	@Check("Weapons Only")
+	@Check("Weapons only")
 	public boolean weaponsOnly = true;
 
 	@Description("Stops while you are mining a block.")
-	@Check("Disable While Breaking Blocks")
+	@Check("Disable while breaking blocks")
 	public boolean breakingBlocks = true;
 
 	@Description("Stops while you block, eat or draw a bow.")
-	@Check("Disable While Using Items")
+	@Check("Disable while using items")
 	public boolean usingItems = false;
 
 	@Description("Skips invisible targets.")
-	@Check("Ignore Invisibles")
+	@Check("Ignore invisibles")
 	public boolean ignoreInvisibles = true;
 
 	@Description("Skips targets fully behind blocks and won't hit through them.")
-	@Check("Not Behind Blocks")
+	@Check("Not behind blocks")
 	public boolean notBehindBlocks = true;
+
+	private final Rotation rotation = new Rotation();
 
 	private LivingEntity target;
 	private long switchedAt;
-	private boolean rotating;
 	private int clicks;
-	private long lastFrame;
-	private double noiseSeed;
+
+	public KillAura() {
+		rotation.turnMode = "Smooth";
+		clicker.targetCps = 12.0F;
+	}
+
+	public LivingEntity livingTarget() {
+		return target;
+	}
 
 	public PlayerEntity target() {
 		return target instanceof PlayerEntity player ? player : null;
@@ -191,37 +159,38 @@ public class KillAura extends Module {
 	}
 
 	@Listen
-	public void onPlayerTick(PlayerTickEvent event) {
-		pattern.tick(IllusionClient.ROTATION.sentYaw(), IllusionClient.ROTATION.sentPitch());
-	}
-
-	@Listen
 	public void onRender3D(Render3DEvent event) {
-		long now = System.nanoTime();
-		float delta = Math.min(MAX_FRAME_MS, (now - lastFrame) / 1.0E6F);
-		lastFrame = now;
-
-		if (minecraft.player != null && target != null && !silent()) turnCamera(event.partialTicks(), delta / 1000.0F);
-		if (minecraft.player == null || target == null || CombatUtils.distanceTo(target) > Math.max(attackRange, swingRange)) {
-			pattern.stop();
+		if (minecraft.player != null && target != null && !rotation.silent()) rotation.aim(aimPoint(event.partialTicks()));
+		if (minecraft.player == null || target == null || !clicker.ready() || CombatUtils.distanceTo(target) > Math.max(attackRange, swingRange)) {
+			clicker.stop();
 			clicks = 0;
 			return;
 		}
-		pattern.advance(delta, null, targetCps, randomize, simulateExhaust, clickPattern.equals("Butterfly"));
-		clicks += pattern.presses();
+		clicker.advance(event.delta());
+		clicks += clicker.presses();
 	}
 
-	@Listen
+	@Listen(priority = 1)
 	public void onPick(PickEvent event) {
+		if (minecraft.player == null || target == null) return;
+		if (canHit(RotationUtils.look(IllusionClient.ROTATION.sentYaw(), IllusionClient.ROTATION.sentPitch()))) minecraft.crosshairTarget = new HitResult(target);
+	}
+
+	@Listen(priority = -1)
+	public void onPickAttack(PickEvent event) {
 		int presses = clicks;
 		clicks = 0;
 		if (presses == 0 || minecraft.player == null || target == null) return;
 
-		if (canHit(RotationUtils.look(IllusionClient.ROTATION.sentYaw(), IllusionClient.ROTATION.sentPitch()))) minecraft.crosshairTarget = new HitResult(target);
-		else if (!canSwing()) return;
+		HitResult crosshair = minecraft.crosshairTarget;
+		if ((crosshair == null || crosshair.entity != target) && !canSwing()) return;
 
 		IllusionClient.STATS.autoClicks += presses;
-		for (; presses > 0; presses--) KeyBinding.click(minecraft.options.attackKey.getKeyCode());
+		if (minecraft.player.hasItemInUse()) {
+			for (; presses > 0; presses--) ((MinecraftAccessor) minecraft).illusion$doAttack();
+		} else {
+			for (; presses > 0; presses--) KeyBinding.click(minecraft.options.attackKey.getKeyCode());
+		}
 	}
 
 	@Listen
@@ -230,33 +199,13 @@ public class KillAura extends Module {
 		if (player == null || minecraft.world == null) return;
 
 		target = findTarget(player);
-		if (!silent()) {
-			rotating = false;
-			return;
-		}
-		if (target == null && !rotating || IllusionClient.ROTATION.active()) return;
-
-		rotating = rotator.turnSilently(target == null ? null : goal(1.0F), horizontalSpeed, verticalSpeed, mode, strafe);
-		noiseSeed += rotator.turned() * RotationUtils.NOISE_PER_DEGREE;
+		if (target != null) rotation.aim(aimPoint(1.0F));
+		else rotation.release();
 	}
 
-	private void turnCamera(float partialTicks, float delta) {
-		LocalClientPlayerEntity player = minecraft.player;
-		float[] goal = goal(partialTicks);
-		float yawDiff = MathHelper.wrapDegrees(goal[0] - player.yaw);
-		float pitchDiff = goal[1] - player.pitch;
-		float[] steps = rotator.steps(yawDiff, pitchDiff, horizontalSpeed, verticalSpeed, delta, mode);
-		rotator.turnCamera(player, steps[0], steps[1], yawDiff, pitchDiff);
-		noiseSeed += (Math.abs(steps[0]) + Math.abs(steps[1])) * RotationUtils.NOISE_PER_DEGREE;
-	}
-
-	private float[] goal(float partialTicks) {
-		return RotationUtils.rotationTo(RotationUtils.aimPoint(target,
-			CombatUtils.predictedShape(target, partialTicks, LEAD_TICKS), horizontalMultipoint, verticalMultipoint, randomization, noiseSeed));
-	}
-
-	private boolean silent() {
-		return rotations.equals("Silent");
+	private Vec3d aimPoint(float partialTicks) {
+		return RotationUtils.aimPoint(target,
+			CombatUtils.predictedShape(target, partialTicks, LEAD_TICKS), horizontalMultipoint, verticalMultipoint, randomization, rotation.noiseSeed);
 	}
 
 	private boolean canHit(Vec3d look) {
@@ -320,9 +269,9 @@ public class KillAura extends Module {
 
 	private void reset() {
 		target = null;
-		rotating = false;
+		rotation.stopRotating();
 		clicks = 0;
 		visited.clear();
-		pattern.stop();
+		clicker.stop();
 	}
 }

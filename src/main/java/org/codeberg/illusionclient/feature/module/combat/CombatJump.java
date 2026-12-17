@@ -22,7 +22,7 @@ import org.codeberg.illusionclient.util.CombatUtils;
 import org.codeberg.illusionclient.util.RotationUtils;
 import org.codeberg.illusionclient.util.SimulatedPlayer;
 
-@ModuleInfo(name = "Combat Jump", category = Category.COMBAT)
+@ModuleInfo(name = "Combat jump", category = Category.COMBAT)
 @Description("Jumps into fights and times jumps in trades so your hits land first and as criticals.")
 public class CombatJump extends Module {
 	private static final double REACH = 3.0D;
@@ -31,32 +31,32 @@ public class CombatJump extends Module {
 
 	@Section("Engage")
 	@Description("Jumps toward a target before a trade so you arrive at the edge of your reach with momentum.")
-	@Check("Engage Jump")
+	@Check("Engage jump")
 	public boolean engage = true;
 
 	@Description("Only jumps in while the target is this far away.")
 	@Requires("engage")
-	@RangeSlider(value = "Jump Distance", min = 0.0F, max = 16.0F)
+	@RangeSlider(value = "Jump distance", min = 0.0F, max = 16.0F)
 	public float[] jumpDistance = {5.0F, 8.0F};
 
 	@Description("Jumps if you'd end up this far from the target after the predicted ticks.")
 	@Requires("engage")
-	@RangeSlider(value = "Landing Distance", min = 0.0F, max = 6.0F)
+	@RangeSlider(value = "Landing distance", min = 0.0F, max = 6.0F)
 	public float[] landingDistance = {3.05F, 3.25F};
 
 	@Description("How far ahead your movement is predicted.")
 	@Requires("engage")
-	@Slider(value = "Predicted Ticks", min = 0.0F, max = 10.0F)
+	@Slider(value = "Predicted ticks", min = 0.0F, max = 10.0F)
 	public float predictedTicks = 6.0F;
 
 	@Section("Trade")
 	@Description("Jumps mid-trade so you're falling, in reach, right as the target can take damage again.")
-	@Check("Trade Jump")
+	@Check("Trade jump")
 	public boolean trade = true;
 
 	@Section("Prediction")
 	@Description("How many ticks of the target's movement are predicted.")
-	@Slider(value = "Enemy Prediction (ticks)", min = 0.0F, max = 10.0F)
+	@Slider(value = "Enemy prediction (ticks)", min = 0.0F, max = 10.0F)
 	public float enemyPrediction = 1.5F;
 
 	@Section("Conditions")
@@ -65,11 +65,11 @@ public class CombatJump extends Module {
 	public boolean sprinting = true;
 
 	@Description("Only jumps while the attack key is held.")
-	@Check("Left Mouse Pressed")
+	@Check("Left mouse pressed")
 	public boolean leftMousePressed = false;
 
 	@Description("Only jumps while holding a weapon.")
-	@Check("Weapons Only")
+	@Check("Weapons only")
 	public boolean weaponsOnly = true;
 
 	@Listen

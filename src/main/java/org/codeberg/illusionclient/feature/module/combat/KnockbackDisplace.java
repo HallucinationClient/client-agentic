@@ -31,7 +31,7 @@ import org.codeberg.illusionclient.util.rotation.RotationManager;
 
 import java.util.Random;
 
-@ModuleInfo(name = "Knockback Displace", category = Category.COMBAT)
+@ModuleInfo(name = "Knockback displace", category = Category.COMBAT)
 @Description("Deals knockback at a different angle by turning for one tick before you hit.")
 public class KnockbackDisplace extends Module {
 	private static final float YAW_JITTER = 10.0F;
@@ -52,7 +52,7 @@ public class KnockbackDisplace extends Module {
 
 	@Description("Uses the last strafe key you pressed while neither is held.")
 	@Requires(value = "direction", is = {"Strafe", "Strafe (Inverted)"})
-	@Check("Use Last Strafe Direction")
+	@Check("Use last strafe direction")
 	public boolean useLastStrafeDirection = false;
 
 	@Description("How far the knockback turns from where you look. Auto turns up to this far and leaves your hit alone when it finds no drop.")
@@ -61,7 +61,7 @@ public class KnockbackDisplace extends Module {
 
 	@Description("How deep a drop has to be for Auto to knock the target into it.")
 	@Requires(value = "direction", is = "Auto")
-	@Slider(value = "Minimum Drop (blocks)", min = 1.0F, max = 10.0F)
+	@Slider(value = "Minimum drop (blocks)", min = 1.0F, max = 10.0F)
 	public float minimumDrop = 3.0F;
 
 	@Description("Time between displaced hits.")
@@ -69,24 +69,24 @@ public class KnockbackDisplace extends Module {
 	public float cooldown = 250.0F;
 
 	@Description("Holds your packets during the turn so other players don't see it.")
-	@Check("Hide Rotation From Players")
+	@Check("Hide rotation from players")
 	public boolean hideRotation = false;
 
 	@Section("Conditions")
 	@Description("Only activates while you aren't taking knockback.")
-	@Check("Not Taking Knockback")
+	@Check("Not taking knockback")
 	public boolean notTakingKnockback = false;
 
 	@Description("Only activates while holding a weapon.")
-	@Check("Holding Weapon")
+	@Check("Holding weapon")
 	public boolean holdingWeapon = false;
 
 	@Description("Only activates while your held item has the Knockback enchantment.")
-	@Check("Knockback Enchantment")
+	@Check("Knockback enchantment")
 	public boolean knockbackEnchantment = false;
 
 	@Description("Only activates while the target is facing away from you.")
-	@Check("Target Facing Away")
+	@Check("Target facing away")
 	public boolean targetFacingAway = false;
 
 	private boolean flicked;

@@ -1,5 +1,6 @@
 package org.codeberg.illusionclient.feature.module.visual;
 
+import org.codeberg.illusionclient.feature.module.visual.esp.Esp;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.living.player.LocalClientPlayerEntity;
@@ -24,13 +25,15 @@ import org.codeberg.illusionclient.feature.module.api.ObsHidden;
 import org.codeberg.illusionclient.feature.module.client.AntiBot;
 import org.codeberg.illusionclient.feature.module.client.Tags;
 import org.codeberg.illusionclient.feature.module.client.Teams;
-import org.codeberg.illusionclient.feature.ui.Draw;
 import org.codeberg.illusionclient.util.HiddenLayer;
 import org.lwjgl.opengl.GL11;
 
 import java.awt.*;
 import java.util.Comparator;
 import java.util.List;
+
+import static org.codeberg.illusionclient.feature.ui.Ui.CANVAS;
+import static org.codeberg.illusionclient.feature.ui.Ui.colors;
 
 @Description("Points at other players around your crosshair, even ones outside your view.")
 @ObsHidden
@@ -45,11 +48,11 @@ public class Pointers extends Module {
 	public float range = 128.0F;
 
 	@Description("Players within this angle of where you look get no pointer. 0 points at everyone.")
-	@Slider(value = "Ignore Within FOV", min = 0.0F, max = 360.0F, step = 1.0F)
+	@Slider(value = "Ignore within FOV", min = 0.0F, max = 360.0F, step = 1.0F)
 	public float ignoreFov = 90.0F;
 
 	@Description("Skips teammates and friends.")
-	@Check("Hide Friendlies")
+	@Check("Hide friendlies")
 	public boolean hideFriendlies = false;
 
 	@Section("Display")
@@ -72,7 +75,7 @@ public class Pointers extends Module {
 	public Color friendly = new Color(0x74C3FF);
 
 	@Description("Distances counted as near and far. Farther pointers fade and shrink.")
-	@RangeSlider(value = "Transition Between", min = 0.0F, max = 256.0F)
+	@RangeSlider(value = "Transition between", min = 0.0F, max = 256.0F)
 	public float[] transition = {10.0F, 50.0F};
 
 	@Description("The size of the pointers.")
@@ -84,7 +87,7 @@ public class Pointers extends Module {
 	public float radius = 50.0F;
 
 	@Description("Pushes pointers for faraway players further from the crosshair.")
-	@Check("Distance-Based Radius")
+	@Check("Distance-based radius")
 	public boolean distanceRadius = false;
 
 	@Listen
@@ -103,7 +106,7 @@ public class Pointers extends Module {
 		float centerX = event.window().getWidth() / 2.0F;
 		float centerY = event.window().getHeight() / 2.0F;
 		float squash = style.equals("3D") ? 0.5F : 1.0F;
-		if (colors.equals("Accent")) Draw.accent();
+		if (colors.equals("Accent")) colors().accent();
 
 		targets.clear();
 		targets.addAll(minecraft.world.players);
@@ -133,12 +136,12 @@ public class Pointers extends Module {
 			float cos = (float) -Math.cos(angle) * squash;
 			float length = (float) Math.hypot(sin, cos);
 			float size = 6.0F * scale * (1.0F - 0.3F * t);
-			Draw.pointer(centerX + sin * offset, centerY + cos * offset, sin / length, cos / length, size, fade(color(player, friend), 1.0F - 0.65F * t));
+			CANVAS.pointer(centerX + sin * offset, centerY + cos * offset, sin / length, cos / length, size, fade(color(player, friend), 1.0F - 0.65F * t), colors().tooltip());
 		}
 		targets.clear();
 		if (!drawn) return;
 
-		Draw.flush();
+		CANVAS.flush();
 		GlStateManager.clear(GL11.GL_DEPTH_BUFFER_BIT);
 		GlStateManager.enableBlend();
 		HiddenLayer.end();
@@ -146,9 +149,9 @@ public class Pointers extends Module {
 
 	private int color(PlayerEntity player, boolean friend) {
 		return switch (colors) {
-			case "Name Tag" -> Esp.teamColor(player, Draw.TEXT);
+			case "Name Tag" -> Esp.teamColor(player, colors().text());
 			case "Manual" -> (friend ? friendly : enemy).getRGB();
-			default -> friend ? Draw.MUTED : Draw.PRIMARY;
+			default -> friend ? colors().muted() : colors().primary();
 		};
 	}
 

@@ -49,19 +49,19 @@ public class Refill extends Module {
 
 	@Description("Refills any splash potion, not just healing.")
 	@Requires("potion")
-	@Check("Use Non-Health Potions")
+	@Check("Use non-health potions")
 	public boolean nonHealth = false;
 
 	@Description("The mouse button the clicks are sent with. Right is unusual for real players but gets past some anticheats. Left + Right alternates, which allows faster refills.")
-	@Combo(value = "Simulate Button", options = {"Left", "Right", "Left + Right"})
+	@Combo(value = "Simulate button", options = {"Left", "Right", "Left + Right"})
 	public String button = "Left";
 
 	@Description("Time to wait after the inventory opens before the first refill.")
-	@RangeSlider(value = "Delay After Open (ms)", min = 0.0F, max = 1000.0F)
+	@RangeSlider(value = "Delay after open (ms)", min = 0.0F, max = 1000.0F)
 	public float[] openDelay = {100.0F, 200.0F};
 
 	@Description("Time to wait after the last refill before closing the inventory.")
-	@RangeSlider(value = "Delay Before Close (ms)", min = 0.0F, max = 1000.0F)
+	@RangeSlider(value = "Delay before close (ms)", min = 0.0F, max = 1000.0F)
 	public float[] closeDelay = {100.0F, 200.0F};
 
 	@Description("Items moved per second.")
@@ -69,7 +69,7 @@ public class Refill extends Module {
 	public float speed = 8.0F;
 
 	@Description("Slows down for items that are far apart, like a real player would.")
-	@Check("Smart Speed")
+	@Check("Smart speed")
 	public boolean smartSpeed = true;
 
 	private boolean refilled;

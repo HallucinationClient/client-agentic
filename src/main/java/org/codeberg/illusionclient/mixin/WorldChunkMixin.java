@@ -6,7 +6,6 @@ import net.minecraft.world.World;
 import net.minecraft.world.chunk.WorldChunk;
 import org.codeberg.illusionclient.IllusionClient;
 import org.codeberg.illusionclient.event.world.BlockChangeEvent;
-import org.codeberg.illusionclient.event.world.ChunkLoadEvent;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -23,7 +22,7 @@ public class WorldChunkMixin {
 
 	@Inject(method = "update", at = @At("TAIL"))
 	private void illusion$chunkLoad(byte[] bs, int i, boolean bl, CallbackInfo ci) {
-		IllusionClient.BUS.publish(ChunkLoadEvent.of((WorldChunk) (Object) this));
+		IllusionClient.BEDS.chunkLoaded((WorldChunk) (Object) this);
 	}
 
 	@Inject(method = "setBlockState", at = @At("RETURN"))

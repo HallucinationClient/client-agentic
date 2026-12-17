@@ -6,7 +6,6 @@ import net.minecraft.client.render.Frustum;
 import net.minecraft.client.render.Window;
 import net.minecraft.client.render.entity.EntityRenderDispatcher;
 import net.minecraft.client.render.model.PlayerModelPart;
-import net.minecraft.resource.Identifier;
 import net.minecraft.entity.living.player.PlayerEntity;
 import net.minecraft.world.HitResult;
 import org.codeberg.illusionclient.IllusionClient;
@@ -26,19 +25,24 @@ import org.codeberg.illusionclient.feature.module.api.ObsHidden;
 import org.codeberg.illusionclient.feature.module.combat.AimAssist;
 import org.codeberg.illusionclient.feature.module.combat.KillAura;
 import org.codeberg.illusionclient.feature.ui.ClickGui;
-import org.codeberg.illusionclient.feature.ui.Draw;
 import org.codeberg.illusionclient.util.CombatUtils;
 import org.codeberg.illusionclient.util.HiddenLayer;
 import org.codeberg.illusionclient.util.render.EspRenderer;
 import org.codeberg.illusionclient.util.render.Smoothed;
+import org.codeberg.illusionclient.ui.Texture;
+import org.codeberg.illusionclient.ui.ornithe.MinecraftBackend;
 
 import java.awt.*;
+
+import static org.codeberg.illusionclient.feature.ui.Ui.CANVAS;
+import static org.codeberg.illusionclient.feature.ui.Ui.LABEL;
+import static org.codeberg.illusionclient.feature.ui.Ui.HUD_BACKGROUND;
+import static org.codeberg.illusionclient.feature.ui.Ui.colors;
 
 @Description("Shows the player you're fighting and their health, on screen or above their head.")
 @ObsHidden
 @ModuleInfo(name = "Target HUD", category = Category.VISUAL)
 public class TargetHud extends Module {
-	private static final long LINGER_MS = 3000L;
 	private static final double HEAD_CLEARANCE = 0.8D;
 	private static final int HEAD = 24;
 	private static final int PADDING = 6;
@@ -54,8 +58,8 @@ public class TargetHud extends Module {
 
 	private final Minecraft minecraft = Minecraft.getInstance();
 	private final float[] screen = new float[2];
-	private PlayerEntity lastHit;
-	private long lastHitAt;
+	private PlayerEntity lastTarget;
+	private long lastSeenAt;
 	private final Smoothed bar = new Smoothed();
 	private final Smoothed armor = new Smoothed();
 	private PlayerEntity shown, barOwner;
@@ -74,6 +78,10 @@ public class TargetHud extends Module {
 	@Slider(value = "Y", min = 0.0F, max = 100.0F, step = 1.0F)
 	public float y = 80.0F;
 
+	@Description("How long it stays after you stop targeting or hitting a player.")
+	@Slider(value = "Expire time (ms)", min = 0.0F, max = 5000.0F, step = 50.0F)
+	public float expireTime = 1000.0F;
+
 	@Override
 	public void onDisable() {
 		reset();
@@ -89,8 +97,8 @@ public class TargetHud extends Module {
 		HitResult crosshair = minecraft.crosshairTarget;
 		if (crosshair == null || !CombatUtils.isTarget(crosshair.entity)) return;
 
-		lastHit = (PlayerEntity) crosshair.entity;
-		lastHitAt = System.currentTimeMillis();
+		lastTarget = (PlayerEntity) crosshair.entity;
+		lastSeenAt = System.currentTimeMillis();
 	}
 
 	@Listen
@@ -110,9 +118,8 @@ public class TargetHud extends Module {
 	public void onRender2D(Render2DEvent.Post event) {
 		if (shown == null) return;
 
-		Draw.accent();
 		String name = shown.getName().replaceAll("§.", "");
-		int width = Math.max(MIN_WIDTH, HEAD + PADDING * 3 + Draw.width(name, TEXT_SIZE));
+		int width = Math.max(MIN_WIDTH, HEAD + PADDING * 3 + CANVAS.width(name, LABEL.withSize(TEXT_SIZE)));
 		int height = HEAD + PADDING * 2;
 		Window window = event.window();
 		int left, top;
@@ -135,34 +142,37 @@ public class TargetHud extends Module {
 		float fraction = bar.update(target, HEALTH_SPEED);
 
 		HiddenLayer.begin();
-		Draw.rounded(left, top, width, height, RADIUS, Draw.HUD_BACKGROUND);
+		CANVAS.rounded(left, top, width, height, RADIUS, HUD_BACKGROUND);
 		int healthTop = barBottom - BAR_HEIGHT * 2 - BAR_GAP;
-		Draw.text(name, contentLeft, top + PADDING, Draw.TEXT, TEXT_SIZE);
+		CANVAS.text(name, contentLeft, top + PADDING, colors().text(), LABEL.withSize(TEXT_SIZE));
 		bar(contentLeft, right, healthTop, fraction, Color.HSBtoRGB(fraction / 3.0F, 0.9F, 0.9F));
 		bar(contentLeft, right, barBottom - BAR_HEIGHT, armor.update(Math.clamp(shown.getArmorProtection() / 20.0F, 0.0F, 1.0F), HEALTH_SPEED), ARMOR);
-		Draw.flush();
-
-		Identifier skin = ((ClientPlayerEntity) shown).getSkinTextureLocation();
-		Draw.roundedTexture(skin, left + PADDING, top + PADDING, HEAD, HEAD_RADIUS, 8 / SKIN_SIZE, 8 / SKIN_SIZE, 16 / SKIN_SIZE, 16 / SKIN_SIZE, 0xFFFFFFFF);
+		Texture skin = MinecraftBackend.texture(((ClientPlayerEntity) shown).getSkinTextureLocation());
+		CANVAS.roundedTexture(skin, left + PADDING, top + PADDING, HEAD, HEAD_RADIUS, 8 / SKIN_SIZE, 8 / SKIN_SIZE, 16 / SKIN_SIZE, 16 / SKIN_SIZE, 0xFFFFFFFF);
 		if (shown.isModelPartVisible(PlayerModelPart.HAT)) {
-			Draw.roundedTexture(skin, left + PADDING, top + PADDING, HEAD, HEAD_RADIUS, 40 / SKIN_SIZE, 8 / SKIN_SIZE, 48 / SKIN_SIZE, 16 / SKIN_SIZE, 0xFFFFFFFF);
+			CANVAS.roundedTexture(skin, left + PADDING, top + PADDING, HEAD, HEAD_RADIUS, 40 / SKIN_SIZE, 8 / SKIN_SIZE, 48 / SKIN_SIZE, 16 / SKIN_SIZE, 0xFFFFFFFF);
 		}
-		Draw.flush();
+		CANVAS.flush();
 		HiddenLayer.end();
 	}
 
 	private static void bar(int left, int right, int top, float fraction, int color) {
 		float radius = BAR_HEIGHT / 2.0F;
-		Draw.rounded(left, top, right - left, BAR_HEIGHT, radius, EspRenderer.OUTLINE);
+		CANVAS.rounded(left, top, right - left, BAR_HEIGHT, radius, EspRenderer.OUTLINE);
 		int filled = Math.round((right - left) * fraction);
-		if (filled > 0) Draw.rounded(left, top, filled, BAR_HEIGHT, radius, color);
+		if (filled > 0) CANVAS.rounded(left, top, filled, BAR_HEIGHT, radius, color);
 	}
 
 	private PlayerEntity target() {
 		PlayerEntity aimed = IllusionClient.MODULES.get(KillAura.class).target();
 		if (aimed == null) aimed = IllusionClient.MODULES.get(AimAssist.class).target();
-		if (aimed != null) return aimed;
-		if (lastHit != null && lastHit.isAlive() && System.currentTimeMillis() - lastHitAt < LINGER_MS) return lastHit;
+		long now = System.currentTimeMillis();
+		if (aimed != null) {
+			lastTarget = aimed;
+			lastSeenAt = now;
+			return aimed;
+		}
+		if (lastTarget != null && lastTarget.isAlive() && now - lastSeenAt < expireTime) return lastTarget;
 		return ClickGui.isOpen() && !following() ? minecraft.player : null;
 	}
 
@@ -171,7 +181,7 @@ public class TargetHud extends Module {
 	}
 
 	private void reset() {
-		lastHit = null;
+		lastTarget = null;
 		shown = barOwner = null;
 	}
 }

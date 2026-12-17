@@ -13,7 +13,7 @@ import org.codeberg.illusionclient.feature.module.api.Module;
 import org.codeberg.illusionclient.feature.module.api.ModuleInfo;
 import org.codeberg.illusionclient.util.input.InputState;
 
-@ModuleInfo(name = "Instant Stop", category = Category.MOVEMENT)
+@ModuleInfo(name = "Instant stop", category = Category.MOVEMENT)
 @Description("Stops you as soon as you let go of your movement keys by tapping the opposite keys.")
 public class InstantStop extends Module {
 	private static final float INPUT_SCALE = 0.98F;
@@ -24,7 +24,7 @@ public class InstantStop extends Module {
 	private final Minecraft minecraft = Minecraft.getInstance();
 
 	@Description("Allows tapping the opposite of a key you just let go of. Turn off if it feels like your input is being reversed.")
-	@Check("Reverse Input")
+	@Check("Reverse input")
 	public boolean reverse = true;
 
 	private float lastForward;

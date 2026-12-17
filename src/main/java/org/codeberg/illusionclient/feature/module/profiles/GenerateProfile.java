@@ -5,6 +5,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import org.codeberg.illusionclient.IllusionClient;
+import org.codeberg.illusionclient.feature.config.ConfigManager;
 import org.codeberg.illusionclient.feature.config.api.Option;
 import org.codeberg.illusionclient.feature.config.api.RangeSlider;
 import org.codeberg.illusionclient.feature.config.api.Slider;
@@ -13,29 +14,29 @@ import org.codeberg.illusionclient.feature.module.api.Description;
 import org.codeberg.illusionclient.feature.module.api.Module;
 import org.codeberg.illusionclient.feature.module.api.ModuleInfo;
 import org.codeberg.illusionclient.feature.module.combat.AimAssist;
-import org.codeberg.illusionclient.feature.module.combat.AutoBlock;
+import org.codeberg.illusionclient.feature.module.combat.autoblock.AutoBlock;
 import org.codeberg.illusionclient.feature.module.combat.AutoClicker;
 import org.codeberg.illusionclient.feature.module.combat.Backtrack;
 import org.codeberg.illusionclient.feature.module.combat.KnockbackDelay;
 import org.codeberg.illusionclient.feature.module.combat.LagRange;
-import org.codeberg.illusionclient.feature.module.combat.NoHitDelay;
-import org.codeberg.illusionclient.feature.module.combat.SprintReset;
-import org.codeberg.illusionclient.feature.module.combat.TimerRange;
-import org.codeberg.illusionclient.feature.module.combat.Velocity;
+import org.codeberg.illusionclient.feature.module.combat.nohitdelay.NoHitDelay;
+import org.codeberg.illusionclient.feature.module.combat.sprintreset.SprintReset;
+import org.codeberg.illusionclient.feature.module.combat.timerrange.TimerRange;
+import org.codeberg.illusionclient.feature.module.combat.velocity.Velocity;
 
 import java.util.List;
 import java.util.Map;
 
 @Description("Makes a new profile with combat modules set up as legit or as blatant as you want. Your other settings carry over.")
-@ModuleInfo(name = "Generate Profile", category = Category.PROFILES, bindable = false, toggleable = false)
+@ModuleInfo(name = "Generate profile", category = Category.PROFILES, bindable = false, toggleable = false)
 public class GenerateProfile extends Module {
 	private static final float SEMI = 1.0F / 3.0F, BLATANT = 2.0F / 3.0F;
 	private static final List<Tweak> TWEAKS = List.of(
 		new Tweak(AutoClicker.class, 0.0F, Map.of("targetCps", true)),
 		new Tweak(AimAssist.class, 0.0F, Map.of("horizontalSpeed", true, "verticalSpeed", true, "randomization", false, "range", true, "fov", true)),
 		new Tweak(SprintReset.class, 0.0F, Map.of()),
-		new Tweak(Velocity.class, 0.0F, Map.of("horizontal", false, "vertical", false)),
-		new Tweak(AutoBlock.class, SEMI, Map.of("range", true, "lagChance", true)),
+		new Tweak(Velocity.class, 0.0F, Map.of("Regular.horizontal", false, "Regular.vertical", false)),
+		new Tweak(AutoBlock.class, SEMI, Map.of("range", true, "Timed.lagChance", true)),
 		new Tweak(Backtrack.class, SEMI, Map.of("maximumDelay", true)),
 		new Tweak(KnockbackDelay.class, SEMI, Map.of("maximumDelay", true)),
 		new Tweak(LagRange.class, BLATANT, Map.of("maximumDelay", true)),
@@ -72,7 +73,7 @@ public class GenerateProfile extends Module {
 	public boolean generate(String name) {
 		float level = blatancy / 100.0F;
 		JsonObject defaults = IllusionClient.CONFIG.defaults();
-		JsonObject root = IllusionClient.CONFIG.snapshot();
+		JsonObject root = ConfigManager.writeModules();
 		for (Module module : IllusionClient.MODULES.modules) {
 			if (module.category == Category.COMBAT && defaults.has(module.key)) root.add(module.key, defaults.get(module.key));
 		}
@@ -82,7 +83,7 @@ public class GenerateProfile extends Module {
 			JsonObject entry = root.getAsJsonObject(module.key);
 			entry.addProperty("enabled", level >= tweak.from);
 			JsonObject settings = entry.getAsJsonObject("settings");
-			for (Option option : module.options) {
+			for (Option option : module.options()) {
 				Boolean up = tweak.options.get(option.key);
 				if (up != null) settings.add(option.key, push(option, settings.get(option.key), up, level));
 			}

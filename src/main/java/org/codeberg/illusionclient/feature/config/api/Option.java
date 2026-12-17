@@ -2,7 +2,9 @@ package org.codeberg.illusionclient.feature.config.api;
 
 import org.codeberg.illusionclient.IllusionClient;
 import org.codeberg.illusionclient.feature.module.api.Description;
+import org.codeberg.illusionclient.feature.module.api.Mode;
 import org.codeberg.illusionclient.feature.module.api.Module;
+import org.codeberg.illusionclient.feature.module.api.Modes;
 
 import java.awt.*;
 import java.lang.annotation.Annotation;
@@ -18,6 +20,7 @@ public final class Option {
 	public final String key;
 	public final Annotation info;
 	public final Description description;
+	private final Module module;
 	private final Object owner;
 	private final Field field;
 	private final Method source;
@@ -25,7 +28,7 @@ public final class Option {
 	private String section;
 	private int depth;
 
-	private Option(Object owner, Field field, Annotation info, String name, Class<?> type) {
+	private Option(Module module, Object owner, Field field, Annotation info, String name, Class<?> type) {
 		if (field.getType() != type) {
 			throw new IllegalStateException("@" + info.annotationType().getSimpleName() + " on "
 				+ field.getDeclaringClass().getName() + "." + field.getName()
@@ -33,9 +36,10 @@ public final class Option {
 		}
 
 		this.name = name;
-		this.key = field.getName();
+		this.key = owner instanceof Mode<?> mode ? mode.name + "." + field.getName() : field.getName();
 		this.info = info;
-		this.description = field.getAnnotation(Description.class);
+		this.description = owner instanceof Modes modes ? modes.description() : field.getAnnotation(Description.class);
+		this.module = module;
 		this.owner = owner;
 		this.field = field;
 		String source = info instanceof Combo combo ? combo.source() : info instanceof MultiSelect multi ? multi.source() : "";
@@ -53,42 +57,42 @@ public final class Option {
 		}
 	}
 
-	public static Option of(Object owner, Field field) {
+	public static Option of(Module module, Object owner, Field field) {
 		Check check = field.getAnnotation(Check.class);
-		if (check != null) return new Option(owner, field, check, check.value(), boolean.class);
+		if (check != null) return new Option(module, owner, field, check, check.value(), boolean.class);
 
 		Slider slider = field.getAnnotation(Slider.class);
-		if (slider != null) return new Option(owner, field, slider, slider.value(), float.class);
+		if (slider != null) return new Option(module, owner, field, slider, slider.value(), float.class);
 
 		RangeSlider range = field.getAnnotation(RangeSlider.class);
-		if (range != null) return new Option(owner, field, range, range.value(), float[].class);
+		if (range != null) return new Option(module, owner, field, range, range.value(), float[].class);
 
 		Combo combo = field.getAnnotation(Combo.class);
-		if (combo != null) return new Option(owner, field, combo, combo.value(), String.class);
+		if (combo != null) return new Option(module, owner, field, combo, combo.value(), String.class);
 
 		MultiSelect multi = field.getAnnotation(MultiSelect.class);
-		if (multi != null) return new Option(owner, field, multi, multi.value(), Set.class);
+		if (multi != null) return new Option(module, owner, field, multi, multi.value(), Set.class);
 
 		ColorPicker picker = field.getAnnotation(ColorPicker.class);
-		if (picker != null) return new Option(owner, field, picker, picker.value(), Color.class);
+		if (picker != null) return new Option(module, owner, field, picker, picker.value(), Color.class);
 
 		return null;
 	}
 
-	public void link(List<Option> earlier) {
+	public void link(List<Option> earlier, Option previous) {
 		Section start = field.getAnnotation(Section.class);
-		section = start != null ? start.value() : earlier.isEmpty() ? null : earlier.getLast().section;
+		section = start != null ? start.value() : previous == null ? null : previous.section;
 
 		for (Requires requires : field.getAnnotationsByType(Requires.class)) {
 			List<String> values = List.of(requires.is());
 			Option required = null;
 			for (Option option : earlier) {
-				if (option.key.equals(requires.value())) required = option;
+				if (option.key.equals(requires.value()) || option.owner == owner && option.field.getName().equals(requires.value())) required = option;
 			}
 
 			boolean valid = required != null && (values.isEmpty()
 				? required.info instanceof Check || required.info instanceof Slider
-				: List.of(required.options()).containsAll(values));
+				: List.of(required.choices()).containsAll(values));
 			if (!valid) {
 				throw new IllegalStateException("@Requires on " + field.getDeclaringClass().getName() + "." + field.getName()
 					+ " needs " + requires.value() + " to be an earlier @Check or @Slider, or an earlier @Combo or @MultiSelect offering " + values);
@@ -96,6 +100,11 @@ public final class Option {
 			requirements.add(new Requirement(required, values));
 			depth = Math.max(depth, required.depth + 1);
 		}
+	}
+
+	public void require(Option option, String value) {
+		requirements.add(new Requirement(option, List.of(value)));
+		depth = Math.max(depth, option.depth + 1);
 	}
 
 	public String section() {
@@ -166,11 +175,12 @@ public final class Option {
 			throw new IllegalStateException(e);
 		}
 		changed();
-		if (IllusionClient.CONFIG != null) IllusionClient.CONFIG.edited(owner);
+		if (owner instanceof Modes) module.syncMode();
+		if (IllusionClient.CONFIG != null) IllusionClient.CONFIG.edited(module);
 	}
 
 	public void changed() {
-		if (owner instanceof Module module) module.detailsChanged();
+		module.detailsChanged();
 	}
 
 	public record Requirement(Option option, List<String> values) {

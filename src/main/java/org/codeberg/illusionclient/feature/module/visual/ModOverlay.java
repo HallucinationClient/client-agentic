@@ -8,6 +8,7 @@ import org.codeberg.illusionclient.event.render.Render2DEvent;
 import org.codeberg.illusionclient.feature.config.api.Check;
 import org.codeberg.illusionclient.feature.config.api.ColorPicker;
 import org.codeberg.illusionclient.feature.config.api.Combo;
+import org.codeberg.illusionclient.feature.config.api.MultiSelect;
 import org.codeberg.illusionclient.feature.config.api.Requires;
 import org.codeberg.illusionclient.feature.config.api.Section;
 import org.codeberg.illusionclient.feature.config.api.Slider;
@@ -18,15 +19,20 @@ import org.codeberg.illusionclient.feature.module.api.ModuleInfo;
 import org.codeberg.illusionclient.feature.module.profiles.ProfileModule;
 import org.codeberg.illusionclient.feature.module.tags.TagModule;
 import org.codeberg.illusionclient.feature.module.api.ObsHidden;
-import org.codeberg.illusionclient.feature.ui.Draw;
-import org.codeberg.illusionclient.feature.ui.Font;
+import org.codeberg.illusionclient.feature.ui.Casing;
+import org.codeberg.illusionclient.feature.module.client.ClickGuiModule;
 import org.codeberg.illusionclient.util.HiddenLayer;
+import org.codeberg.illusionclient.ui.Font;
 
 import java.awt.*;
 import java.util.List;
-import java.util.Locale;
+import java.util.Set;
 
-@ModuleInfo(name = "Mod Overlay", category = Category.VISUAL, aliases = {"Arraylist"})
+import static org.codeberg.illusionclient.feature.ui.Ui.CANVAS;
+import static org.codeberg.illusionclient.feature.ui.Ui.LABEL;
+import static org.codeberg.illusionclient.feature.ui.Ui.HUD_BACKGROUND;
+
+@ModuleInfo(name = "Mod overlay", category = Category.VISUAL, aliases = {"Arraylist"})
 @Description("Lists enabled modules in the corner.")
 @ObsHidden
 public class ModOverlay extends Module {
@@ -39,30 +45,39 @@ public class ModOverlay extends Module {
 	public String font = "Inter";
 
 	@Description("How large the text is.")
-	@Slider(value = "Text Size", min = 0.5F, max = 3.0F)
+	@Slider(value = "Text size", min = 0.5F, max = 3.0F)
 	public float textSize = 1.0F;
 
 	@Description("The color of module names.")
-	@ColorPicker("Text Color")
+	@ColorPicker("Text color")
 	public Color textColor = new Color(41, 227, 143);
 
 	@Description("Shows mode or main setting beside each name.")
-	@Check("Show Details")
+	@Check("Show details")
 	public boolean showDetails = true;
 
 	@Description("The color of the details.")
 	@Requires("showDetails")
-	@ColorPicker("Details Color")
+	@ColorPicker("Details color")
 	public Color detailsColor = new Color(0xAAAAAA);
 
-	@Description("Writes the list in lowercase.")
-	@Check("Lowercase")
-	public boolean lowercase = true;
+	@Description("How module names are capitalized.")
+	@Combo(value = "Name case", options = {"Headline", "Sentence", "Lowercase", "Uppercase"})
+	public String nameCase = "Lowercase";
+
+	@Description("How the details are capitalized. Sentence leaves them as they are.")
+	@Requires("showDetails")
+	@Combo(value = "Details case", options = {"Headline", "Sentence", "Lowercase", "Uppercase"})
+	public String detailsCase = "Lowercase";
+
+	@Description("Writes these without spaces, like KillAura.")
+	@MultiSelect(value = "Remove spaces", options = {"Names", "Details"})
+	public Set<String> removeSpaces = Set.of();
 
 	@Section("Background")
 	@Description("The color behind the list.")
-	@ColorPicker(value = "Background Color", alpha = true)
-	public Color backgroundColor = new Color(Draw.HUD_BACKGROUND, true);
+	@ColorPicker(value = "Background color", alpha = true)
+	public Color backgroundColor = new Color(HUD_BACKGROUND, true);
 
 	@Description("Space to the left and right of each name.")
 	@Slider(value = "Padding X", min = 0.0F, max = 10.0F)
@@ -78,13 +93,13 @@ public class ModOverlay extends Module {
 
 	@Section("Filter")
 	@Description("Only lists modules that have a keybind.")
-	@Check("Only Bound Modules")
+	@Check("Only bound modules")
 	public boolean onlyBoundModules = false;
 
 	@Listen
 	public void onRender2D(Render2DEvent.Post event) {
-		Font font = this.font.equals("Inter") ? Font.INTER : Font.MINECRAFT;
-		int gap = Draw.width(" ", font);
+		Font font = ClickGuiModule.font(this.font);
+		int gap = CANVAS.width(" ", LABEL, font);
 
 		if (all == null) {
 			all = IllusionClient.MODULES.modules.stream()
@@ -99,19 +114,17 @@ public class ModOverlay extends Module {
 			if (!module.isEnabled()) continue;
 			if (onlyBoundModules && module.getBind() == 0) continue;
 
-			boolean restyled = row.lowercase != lowercase || row.font != font;
+			boolean restyled = row.style != detailsVersion();
 			if (restyled) {
-				row.lowercase = lowercase;
-				row.font = font;
-				row.name = style(module.name);
-				row.nameWidth = Draw.width(row.name, font);
+				row.style = detailsVersion();
+				row.name = Casing.apply(module.name, nameCase, removeSpaces.contains("Names"));
+				row.nameWidth = CANVAS.width(row.name, LABEL, font);
 			}
-			if (restyled || row.showDetails != showDetails || row.detailsVersion != module.detailsVersion()) {
-				row.showDetails = showDetails;
+			if (restyled || row.detailsVersion != module.detailsVersion()) {
 				row.detailsVersion = module.detailsVersion();
 				String details = showDetails ? module.details() : null;
-				row.details = details == null ? null : style(details);
-				row.detailsWidth = details == null ? 0 : Draw.width(row.details, font);
+				row.details = details == null ? null : Casing.apply(details, detailsCase, removeSpaces.contains("Details"));
+				row.detailsWidth = details == null ? 0 : CANVAS.width(row.details, LABEL, font);
 			}
 			float textWidth = row.nameWidth + (row.details == null ? 0 : gap + row.detailsWidth);
 			row.width = Math.round(textWidth * textSize + paddingX * 2.0F);
@@ -128,9 +141,9 @@ public class ModOverlay extends Module {
 			Row row = rows.get(i);
 			float radius = i + 1 < rows.size() ? Math.min(rounding, row.width - rows.get(i + 1).width) : rounding;
 			int overhang = (int) Math.ceil(radius);
-			Draw.rounded(right - row.width, i * height, row.width + overhang, height, 0.0F, radius, backgroundColor.getRGB());
+			CANVAS.rounded(right - row.width, i * height, row.width + overhang, height, 0.0F, radius, backgroundColor.getRGB());
 		}
-		Draw.flush();
+		CANVAS.flush();
 
 		GlStateManager.pushMatrix();
 		GlStateManager.scalef(textSize, textSize, 1.0F);
@@ -139,26 +152,20 @@ public class ModOverlay extends Module {
 			float x = (right - row.width + paddingX) / textSize;
 			float y = (i * height + paddingY) / textSize + 0.5F;
 
-			Draw.text(row.name, x, y, textColor.getRGB(), font);
-			if (row.details != null) Draw.text(row.details, x + row.nameWidth + gap, y, detailsColor.getRGB(), font);
+			CANVAS.text(row.name, x, y, textColor.getRGB(), LABEL, font);
+			if (row.details != null) CANVAS.text(row.details, x + row.nameWidth + gap, y, detailsColor.getRGB(), LABEL, font);
 		}
-		Draw.flush();
+		CANVAS.flush();
 		GlStateManager.popMatrix();
 
 		GlStateManager.enableBlend();
 		HiddenLayer.end();
 	}
 
-	private String style(String text) {
-		return lowercase ? text.toLowerCase(Locale.ROOT) : text;
-	}
-
 	private static final class Row {
 		final Module module;
-		Font font;
-		boolean lowercase;
+		int style = -1;
 		String name;
-		boolean showDetails;
 		int detailsVersion = -1;
 		String details;
 		int nameWidth;

@@ -2,7 +2,9 @@ package org.codeberg.illusionclient.feature.ui.component;
 
 import org.codeberg.illusionclient.feature.config.api.Option;
 import org.codeberg.illusionclient.feature.config.api.Slider;
-import org.codeberg.illusionclient.feature.ui.Draw;
+
+import static org.codeberg.illusionclient.feature.ui.Ui.CANVAS;
+import static org.codeberg.illusionclient.feature.ui.Ui.colors;
 
 public class SliderComponent extends OptionComponent {
 	private static final int TRACK_Y = HEIGHT;
@@ -50,9 +52,9 @@ public class SliderComponent extends OptionComponent {
 			valueLabel = String.valueOf(value);
 		}
 		value(valueLabel);
-		Draw.rounded(left(), trackY, width, TRACK_HEIGHT, 2.0F, Draw.TRACK);
-		Draw.rounded(left(), trackY, filled, TRACK_HEIGHT, 2.0F, Draw.accent().getRGB());
-		Draw.rounded(left() + filled - KNOB / 2, trackY - (KNOB - TRACK_HEIGHT) / 2, KNOB, KNOB, KNOB / 2.0F, -1);
+		CANVAS.rounded(left(), trackY, width, TRACK_HEIGHT, 2.0F, colors().track());
+		CANVAS.rounded(left(), trackY, filled, TRACK_HEIGHT, 2.0F, colors().accent());
+		CANVAS.rounded(left() + filled - KNOB / 2, trackY - (KNOB - TRACK_HEIGHT) / 2, KNOB, KNOB, KNOB / 2.0F, -1);
 	}
 
 	@Override

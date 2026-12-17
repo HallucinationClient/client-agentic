@@ -58,7 +58,7 @@ import org.codeberg.illusionclient.util.inventory.InventoryManager;
 import java.util.List;
 import java.util.Map;
 
-@ModuleInfo(name = "Inventory Cleaner", category = Category.PLAYER)
+@ModuleInfo(name = "Inventory cleaner", category = Category.PLAYER)
 @Description("Drops junk and worse gear, merges stacks and sorts your hotbar.")
 public class InventoryCleaner extends Module {
 	private static final int PLAYER_SLOTS = 36;
@@ -81,7 +81,7 @@ public class InventoryCleaner extends Module {
 	public String mode = "Spoof";
 
 	@Description("Waits while you press movement keys with no screen open.")
-	@Check("Stop While Moving")
+	@Check("Stop while moving")
 	public boolean stopWhileMoving = false;
 
 	@Section("Items")
@@ -90,27 +90,27 @@ public class InventoryCleaner extends Module {
 	public boolean drop = true;
 
 	@Description("Joins half-empty stacks of the same item to free up slots.")
-	@Check("Merge Stacks")
+	@Check("Merge stacks")
 	public boolean merge = true;
 
 	@Description("Keeps harmful splash potions for throwing at others.")
-	@Check("Harmful Splash Potions")
+	@Check("Harmful splash potions")
 	public boolean harmfulSplash = true;
 
 	@Description("How many stacks of building blocks to keep.")
-	@Slider(value = "Block Stacks", min = 0.0F, max = 36.0F, step = 1.0F)
+	@Slider(value = "Block stacks", min = 0.0F, max = 36.0F, step = 1.0F)
 	public float blockStacks = 5.0F;
 
 	@Description("How many stacks of food to keep. Golden apples and soups are always kept.")
-	@Slider(value = "Food Stacks", min = 0.0F, max = 36.0F, step = 1.0F)
+	@Slider(value = "Food stacks", min = 0.0F, max = 36.0F, step = 1.0F)
 	public float foodStacks = 2.0F;
 
 	@Description("How many stacks of eggs and snowballs to keep.")
-	@Slider(value = "Throwable Stacks", min = 0.0F, max = 36.0F, step = 1.0F)
+	@Slider(value = "Throwable stacks", min = 0.0F, max = 36.0F, step = 1.0F)
 	public float throwableStacks = 2.0F;
 
 	@Description("How many fishing rods to keep.")
-	@Slider(value = "Fishing Rods", min = 0.0F, max = 9.0F, step = 1.0F)
+	@Slider(value = "Fishing rods", min = 0.0F, max = 9.0F, step = 1.0F)
 	public float fishingRods = 1.0F;
 
 	@Section("Hotbar")
@@ -160,15 +160,15 @@ public class InventoryCleaner extends Module {
 	public float[] delay = {80.0F, 120.0F};
 
 	@Description("Time to wait after the inventory opens before the first click.")
-	@RangeSlider(value = "Start Delay (ms)", min = 0.0F, max = 1000.0F)
+	@RangeSlider(value = "Start delay (ms)", min = 0.0F, max = 1000.0F)
 	public float[] startDelay = {100.0F, 200.0F};
 
 	@Description("Extra time to move the cursor to a far slot. Grows slower the farther it goes, like a real mouse.")
-	@Slider(value = "Travel Delay (ms)", min = 0.0F, max = 200.0F, step = 1.0F)
+	@Slider(value = "Travel delay (ms)", min = 0.0F, max = 200.0F, step = 1.0F)
 	public float travelDelay = 25.0F;
 
 	@Description("Time to wait after the last click before closing a spoofed inventory.")
-	@RangeSlider(value = "Close Delay (ms)", min = 0.0F, max = 1000.0F)
+	@RangeSlider(value = "Close delay (ms)", min = 0.0F, max = 1000.0F)
 	public float[] closeDelay = {100.0F, 200.0F};
 
 	private String[] kinds = new String[0];

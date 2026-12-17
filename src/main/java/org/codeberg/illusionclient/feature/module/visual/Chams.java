@@ -61,7 +61,6 @@ public class Chams extends Module {
 
 	public static void begin() {
 		rendering = true;
-		// maps the player into the nearest 1% of the depth range, so walls can't cover it but its own parts still sort correctly
 		GL11.glDepthRange(0.0D, 0.01D);
 		if (IllusionClient.MODULES.get(Chams.class).bright) fullBright();
 	}

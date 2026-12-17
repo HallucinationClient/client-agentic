@@ -10,11 +10,19 @@ import org.codeberg.illusionclient.feature.module.api.Category;
 import org.codeberg.illusionclient.feature.ui.component.Component;
 import org.codeberg.illusionclient.feature.ui.component.Frame;
 import org.codeberg.illusionclient.feature.ui.component.KeybindComponent;
+import org.codeberg.illusionclient.ui.Font;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.List;
 
+import static org.codeberg.illusionclient.feature.ui.Ui.CANVAS;
+import static org.codeberg.illusionclient.feature.ui.Ui.TOOLTIP;
+import static org.codeberg.illusionclient.feature.ui.Ui.LABEL;
+import static org.codeberg.illusionclient.feature.ui.Ui.colors;
+
+@Deprecated(forRemoval = true)
+@SuppressWarnings("removal")
 public class FramesGui extends ClickGui {
 	private static final Logger LOGGER = LoggerFactory.getLogger(FramesGui.class);
 	private static final String STATE = "frames";
@@ -113,32 +121,27 @@ public class FramesGui extends ClickGui {
 
 	@Override
 	protected void renderScaled(int mouseX, int mouseY, float tickDelta) {
-		Draw.accent();
-		Draw.rect(0, 0, width, height, Draw.SCRIM);
 		renderWatermark();
-		Draw.flush();
 
 		for (Frame frame : frames) {
 			if (!frame.dragging() && frame.grew()) pushAway(frame);
 		}
 		for (Frame frame : frames) {
 			frame.render(mouseX, mouseY);
-			Draw.flush();
 		}
 
-		Tooltip.render(mouseX, mouseY, width, height);
-		Draw.flush();
+		TOOLTIP.render(mouseX, mouseY, width, height);
 	}
 
 	private void renderWatermark() {
-		if (watermarkFont != Draw.font()) {
-			watermarkFont = Draw.font();
-			watermarkWidth = Draw.width(IllusionClient.NAME);
+		if (watermarkFont != CANVAS.font()) {
+			watermarkFont = CANVAS.font();
+			watermarkWidth = CANVAS.width(IllusionClient.NAME, LABEL);
 		}
 		int textX = width - Component.PADDING - watermarkWidth;
 		int y = height - Component.PADDING - Icon.LOGO.height;
-		Icon.LOGO.draw(textX - 5 - Icon.LOGO.width, y, Draw.accent().getRGB());
-		Draw.text(IllusionClient.NAME, textX, y, Draw.TEXT);
+		Icon.LOGO.draw(textX - 5 - Icon.LOGO.width, y, colors().accent());
+		CANVAS.text(IllusionClient.NAME, textX, y, colors().text(), LABEL);
 	}
 
 	@Override

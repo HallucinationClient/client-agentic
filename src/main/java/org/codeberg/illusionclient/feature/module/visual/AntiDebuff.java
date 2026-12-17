@@ -10,7 +10,7 @@ import org.codeberg.illusionclient.feature.module.api.Module;
 import org.codeberg.illusionclient.feature.module.api.ModuleInfo;
 import org.codeberg.illusionclient.feature.module.api.ObsHidden;
 
-@ModuleInfo(name = "Anti Debuff", category = Category.VISUAL)
+@ModuleInfo(name = "Anti debuff", category = Category.VISUAL)
 @Description("Hides negative visual effects.")
 @ObsHidden(ObsHidden.Level.NO)
 public class AntiDebuff extends Module {

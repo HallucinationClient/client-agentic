@@ -12,8 +12,6 @@ import net.minecraft.world.chunk.WorldChunk;
 import org.codeberg.illusionclient.IllusionClient;
 import org.codeberg.illusionclient.event.player.PlayerTickEvent;
 import org.codeberg.illusionclient.event.world.BlockChangeEvent;
-import org.codeberg.illusionclient.event.world.ChunkLoadEvent;
-import org.codeberg.illusionclient.event.world.ChunkUnloadEvent;
 import org.codeberg.illusionclient.event.world.WorldLoadEvent;
 import org.codeberg.illusionclient.util.BlockUtils;
 
@@ -67,9 +65,7 @@ public final class BedManager {
 		}
 	}
 
-	@Listen
-	public void onChunkLoad(ChunkLoadEvent event) {
-		WorldChunk chunk = event.chunk();
+	public void chunkLoaded(WorldChunk chunk) {
 		beds.values().removeIf(bed -> bed.x >> 4 == chunk.chunkX && bed.z >> 4 == chunk.chunkZ);
 		BlockUtils.scan(chunk, HEAD_MASK, Lookup.BED_HEAD, this::add);
 		for (Bed bed : beds.values()) {
@@ -77,9 +73,8 @@ public final class BedManager {
 		}
 	}
 
-	@Listen
-	public void onChunkUnload(ChunkUnloadEvent event) {
-		beds.values().removeIf(bed -> bed.x >> 4 == event.chunkX() && bed.z >> 4 == event.chunkZ());
+	public void chunkUnloaded(int chunkX, int chunkZ) {
+		beds.values().removeIf(bed -> bed.x >> 4 == chunkX && bed.z >> 4 == chunkZ);
 	}
 
 	@Listen

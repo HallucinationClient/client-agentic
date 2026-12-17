@@ -28,7 +28,6 @@ import org.codeberg.illusionclient.feature.module.api.Module;
 import org.codeberg.illusionclient.feature.module.api.ModuleInfo;
 import org.codeberg.illusionclient.feature.module.api.ObsHidden;
 import org.codeberg.illusionclient.feature.module.client.Tags;
-import org.codeberg.illusionclient.feature.ui.Draw;
 import org.codeberg.illusionclient.util.HiddenLayer;
 import org.codeberg.illusionclient.util.render.EspRenderer;
 import org.lwjgl.opengl.GL11;
@@ -37,9 +36,11 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 
+import static org.codeberg.illusionclient.feature.ui.Ui.CANVAS;
+
 @Description("Replaces player name tags with ones that show more info.")
 @ObsHidden
-@ModuleInfo(name = "Name Tags", category = Category.VISUAL)
+@ModuleInfo(name = "Name tags", category = Category.VISUAL)
 public class Nametags extends Module {
 	private static final int BACKGROUND = 0x40000000;
 	private static final int ICON = 16;
@@ -57,11 +58,11 @@ public class Nametags extends Module {
 	public float scale = 1.0F;
 
 	@Description("Shows your own name tag in third person.")
-	@Check("Show Own")
+	@Check("Show own")
 	public boolean self = false;
 
 	@Description("Keeps name tags the same size no matter how far away the player is.")
-	@Check("Distance Scaling")
+	@Check("Distance scaling")
 	public boolean distanceScaling = true;
 
 	@Description("Draws a background behind the text, like vanilla name tags.")
@@ -69,17 +70,17 @@ public class Nametags extends Module {
 	public boolean background = true;
 
 	@Description("Draws the text with a shadow.")
-	@Check("Text Shadow")
+	@Check("Text shadow")
 	public boolean textShadow = true;
 
-	@Section("Extra Info")
+	@Section("Extra info")
 	@Description("Shows the player's health before their name.")
 	@Check("Health")
 	public boolean health = true;
 
 	@Description("HP counts 0 to 20, Hearts counts 0.0 to 10.0.")
 	@Requires("health")
-	@Combo(value = "Health Format", options = {"HP", "Hearts"})
+	@Combo(value = "Health format", options = {"HP", "Hearts"})
 	public String healthFormat = "HP";
 
 	@Description("Shows how far away the player is after their name.")
@@ -150,8 +151,8 @@ public class Nametags extends Module {
 		int half = font.getWidth(text) / 2;
 
 		if (background) {
-			Draw.fill(-half - 2, -10, half + 2, 0, BACKGROUND);
-			Draw.flush();
+			CANVAS.fill(-half - 2, -10, half + 2, 0, BACKGROUND);
+			CANVAS.flush();
 		}
 		GlStateManager.enableTexture();
 		GlStateManager.color4f(1.0F, 1.0F, 1.0F, 1.0F);

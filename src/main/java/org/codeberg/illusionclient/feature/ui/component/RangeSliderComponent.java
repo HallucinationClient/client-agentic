@@ -2,7 +2,9 @@ package org.codeberg.illusionclient.feature.ui.component;
 
 import org.codeberg.illusionclient.feature.config.api.Option;
 import org.codeberg.illusionclient.feature.config.api.RangeSlider;
-import org.codeberg.illusionclient.feature.ui.Draw;
+
+import static org.codeberg.illusionclient.feature.ui.Ui.CANVAS;
+import static org.codeberg.illusionclient.feature.ui.Ui.colors;
 
 public class RangeSliderComponent extends OptionComponent {
 	private static final int TRACK_Y = HEIGHT;
@@ -54,10 +56,10 @@ public class RangeSliderComponent extends OptionComponent {
 			rangeLabel = range[0] + " - " + range[1];
 		}
 		value(rangeLabel);
-		Draw.rounded(left(), trackY, width, TRACK_HEIGHT, 2.0F, Draw.TRACK);
-		Draw.rounded(left() + low, trackY, high - low, TRACK_HEIGHT, 2.0F, Draw.accent().getRGB());
-		Draw.rounded(left() + low - KNOB / 2, knobY, KNOB, KNOB, KNOB / 2.0F, -1);
-		Draw.rounded(left() + high - KNOB / 2, knobY, KNOB, KNOB, KNOB / 2.0F, -1);
+		CANVAS.rounded(left(), trackY, width, TRACK_HEIGHT, 2.0F, colors().track());
+		CANVAS.rounded(left() + low, trackY, high - low, TRACK_HEIGHT, 2.0F, colors().accent());
+		CANVAS.rounded(left() + low - KNOB / 2, knobY, KNOB, KNOB, KNOB / 2.0F, -1);
+		CANVAS.rounded(left() + high - KNOB / 2, knobY, KNOB, KNOB, KNOB / 2.0F, -1);
 	}
 
 	@Override

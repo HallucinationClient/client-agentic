@@ -1,5 +1,6 @@
 package org.codeberg.illusionclient.feature.module.movement;
 
+import org.codeberg.illusionclient.feature.module.movement.speed.Speed;
 import org.codeberg.illusionclient.event.api.Listen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.living.player.LocalClientPlayerEntity;
@@ -24,7 +25,7 @@ public class Timer extends Module {
 	public float speed = 1.0F;
 
 	@Description("Only changes speed while the attack key is held.")
-	@Check("Mouse Pressed")
+	@Check("Mouse pressed")
 	public boolean mousePressed = false;
 
 	@Description("Only changes speed while you're in hurt time.")

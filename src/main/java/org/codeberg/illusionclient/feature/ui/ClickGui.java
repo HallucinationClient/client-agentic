@@ -16,16 +16,23 @@ import org.codeberg.illusionclient.feature.ui.component.TextInputComponent;
 import org.codeberg.illusionclient.util.HiddenLayer;
 import org.codeberg.illusionclient.util.KeyboardUtils;
 import org.codeberg.illusionclient.util.MouseUtils;
+import org.codeberg.illusionclient.ui.Animation;
+import org.codeberg.illusionclient.ui.Easing;
+import org.codeberg.illusionclient.ui.ornithe.MinecraftBackend;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
+
+import static org.codeberg.illusionclient.feature.ui.Ui.CANVAS;
+import static org.codeberg.illusionclient.feature.ui.Ui.colors;
 
 public abstract class ClickGui {
 	private static final int MIN_WIDTH = 320, MIN_HEIGHT = 240;
 
-	private static ClickGui current;
+	private static ClickGui current, closing;
 	private static boolean repeatEvents;
 
 	protected final Minecraft minecraft = Minecraft.getInstance();
+	private final Animation shown = new Animation(150, Easing.OUT_CUBIC);
 	protected int width, height, scale;
 	private int displayWidth, displayHeight;
 
@@ -41,11 +48,18 @@ public abstract class ClickGui {
 		Keyboard.enableRepeatEvents(repeatEvents);
 		TextInputComponent.blur();
 		gui.removed();
+		gui.shown.target(0.0F);
+		closing = gui;
 		if (gui.minecraft.screen instanceof Host) gui.minecraft.openScreen(null);
 	}
 
 	public static void render(float tickDelta) {
-		if (current != null) current.renderOverlay(tickDelta);
+		if (current != null) {
+			current.renderOverlay(tickDelta);
+		} else if (closing != null) {
+			if (closing.shown.done()) closing = null;
+			else closing.renderOverlay(tickDelta);
+		}
 	}
 
 	public static void screenChanged(Screen screen) {
@@ -85,7 +99,7 @@ public abstract class ClickGui {
 
 	private static int scale(Minecraft minecraft) {
 		int wanted = IllusionClient.MODULES.get(ClickGuiModule.class).scale();
-		if (wanted == 0) return Draw.vanillaScale(minecraft);
+		if (wanted == 0) return MinecraftBackend.vanillaScale();
 
 		int scale = 1;
 		while (scale < wanted && minecraft.width / (scale + 1) >= MIN_WIDTH && minecraft.height / (scale + 1) >= MIN_HEIGHT) scale++;
@@ -97,7 +111,9 @@ public abstract class ClickGui {
 		close();
 		if (minecraft.screen == null) minecraft.openScreen(new Host());
 
+		closing = null;
 		current = this;
+		shown.target(1.0F);
 		repeatEvents = Keyboard.areRepeatEventsEnabled();
 		Keyboard.enableRepeatEvents(true);
 		resize();
@@ -120,15 +136,22 @@ public abstract class ClickGui {
 		if (scale(minecraft) != scale || minecraft.width != displayWidth || minecraft.height != displayHeight) resize();
 
 		HiddenLayer.begin();
-		float factor = scale / (float) Draw.vanillaScale(minecraft);
+		float factor = scale / (float) MinecraftBackend.vanillaScale();
 		GlStateManager.pushMatrix();
 		GlStateManager.scalef(factor, factor, 1.0F);
-		Draw.setPixelScale(scale);
+		CANVAS.pixelScale(scale);
 
+		float progress = shown.value(), zoom = 0.96F + 0.04F * progress;
+		CANVAS.push();
+		CANVAS.alpha(progress);
+		CANVAS.rect(0, 0, width, height, colors().scrim());
+		CANVAS.translate(width * (1.0F - zoom) / 2.0F, height * (1.0F - zoom) / 2.0F);
+		CANVAS.scale(zoom);
 		renderScaled(Mouse.getX() * width / minecraft.width, height - Mouse.getY() * height / minecraft.height - 1, tickDelta);
 
-		Draw.flush();
-		Draw.setPixelScale(0);
+		CANVAS.flush();
+		CANVAS.pop();
+		CANVAS.pixelScale(0);
 		GlStateManager.popMatrix();
 		HiddenLayer.end();
 	}

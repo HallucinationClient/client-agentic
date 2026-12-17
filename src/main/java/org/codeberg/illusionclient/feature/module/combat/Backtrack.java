@@ -32,7 +32,7 @@ import org.codeberg.illusionclient.util.render.EspRenderer;
 import java.awt.Color;
 
 @ModuleInfo(name = "Backtrack", category = Category.COMBAT)
-@ObsHidden(value = ObsHidden.Level.PARTIAL, unless = "Show Ghost")
+@ObsHidden(value = ObsHidden.Level.PARTIAL, unless = "Show ghost")
 @Description("Lags players leaving your range for extra hits.")
 public class Backtrack extends Module {
 	private static final int GHOST_LINGER_TICKS = 4;
@@ -41,15 +41,15 @@ public class Backtrack extends Module {
 	private final EspRenderer<Void> renderer = new EspRenderer<>();
 
 	@Description("Only lags players within this distance.")
-	@RangeSlider(value = "Target Distance", min = 0.0F, max = 8.0F)
+	@RangeSlider(value = "Target distance", min = 0.0F, max = 8.0F)
 	public float[] targetDistance = {2.0F, 3.2F};
 
 	@Description("The longest the target is held back.")
-	@Slider(value = "Maximum Delay (ms)", min = 0.0F, max = 500.0F)
+	@Slider(value = "Maximum delay (ms)", min = 0.0F, max = 500.0F)
 	public float maximumDelay = 50.0F;
 
 	@Description("Only lags players hit within this time. 500 is unlimited.")
-	@Slider(value = "Maximum Hurt Time (ms)", min = 0.0F, max = 500.0F)
+	@Slider(value = "Maximum hurt time (ms)", min = 0.0F, max = 500.0F)
 	public float maximumHurtTime = 500.0F;
 
 	@Description("Cooldown before lagging again.")
@@ -57,17 +57,17 @@ public class Backtrack extends Module {
 	public float cooldown = 0.4F;
 
 	@Description("Stops lagging as soon as you take knockback.")
-	@Check("Disable On Hit")
+	@Check("Disable on hit")
 	public boolean disableOnHit = false;
 
-	@Section("Real Position Indicator")
+	@Section("Real position indicator")
 	@Description("Shows the target's real server position.")
-	@Check("Show Ghost")
+	@Check("Show ghost")
 	public boolean showGhost = true;
 
 	@Description("How visible the ghost is.")
 	@Requires("showGhost")
-	@Slider(value = "Ghost Opacity", min = 0.0F, max = 100.0F)
+	@Slider(value = "Ghost opacity", min = 0.0F, max = 100.0F)
 	public float ghostOpacity = 50.0F;
 
 	@Description("Draws a hitbox at the target's real server position. Stays hidden from OBS while OBS Proof is on.")
@@ -81,7 +81,7 @@ public class Backtrack extends Module {
 
 	@Description("How thick the outline is.")
 	@Requires("showEsp")
-	@Slider(value = "Line Width", min = 1.0F, max = 5.0F)
+	@Slider(value = "Line width", min = 1.0F, max = 5.0F)
 	public float lineWidth = 2.0F;
 
 	@Description("Fills the hitbox instead of only drawing its outline.")

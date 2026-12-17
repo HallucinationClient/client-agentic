@@ -26,7 +26,7 @@
 			}
 		}
 	],
-	"license": "GPL-3.0-only",
+	"license": "GPL-3.0-or-later",
 	"icon": "assets/illusion/icon.png",
 	"environment": "client",
 	"mixins": [

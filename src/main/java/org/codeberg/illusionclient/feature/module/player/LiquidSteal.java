@@ -13,7 +13,6 @@ import net.minecraft.network.packet.c2s.play.PlayerUseC2SPacket;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.HitResult;
-import org.codeberg.illusionclient.IllusionClient;
 import org.codeberg.illusionclient.event.api.Listen;
 import org.codeberg.illusionclient.event.input.InputEvent;
 import org.codeberg.illusionclient.event.network.PacketSendEvent;
@@ -24,14 +23,15 @@ import org.codeberg.illusionclient.feature.config.api.Slider;
 import org.codeberg.illusionclient.feature.module.api.Category;
 import org.codeberg.illusionclient.feature.module.api.Description;
 import org.codeberg.illusionclient.feature.module.api.ModuleInfo;
-import org.codeberg.illusionclient.feature.module.api.RotatingModule;
+import org.codeberg.illusionclient.feature.module.api.SlotSelector;
+import org.codeberg.illusionclient.feature.module.api.Module;
+import org.codeberg.illusionclient.feature.module.api.Rotation;
 import org.codeberg.illusionclient.util.CombatUtils;
 import org.codeberg.illusionclient.util.ItemUtils;
-import org.codeberg.illusionclient.util.RotationUtils;
 
-@ModuleInfo(name = "Liquid Steal", category = Category.PLAYER)
+@ModuleInfo(name = "Liquid steal", category = Category.PLAYER)
 @Description("Picks up water and lava your opponents place with an empty bucket from your hotbar.")
-public class LiquidSteal extends RotatingModule {
+public class LiquidSteal extends Module {
 	private static final double BUCKET_REACH = 5.0D;
 	private static final double OWNER_RANGE = 6.0D;
 	private static final long FORGET_MS = 10_000L;
@@ -52,15 +52,16 @@ public class LiquidSteal extends RotatingModule {
 
 	private final Object2LongMap<BlockPos> placed = new Object2LongOpenHashMap<>();
 	private BlockPos cell;
-	private int previousSlot = -1;
 	private int tries;
 	private int ownUseTick = -1;
+	private final Rotation rotation = new Rotation();
+	private final SlotSelector slotSelector = new SlotSelector();
 
 	@Override
 	public void onDisable() {
 		finish();
 		placed.clear();
-		stopRotating();
+		rotation.stopRotating();
 	}
 
 	@Listen
@@ -99,12 +100,12 @@ public class LiquidSteal extends RotatingModule {
 			finish();
 			return;
 		}
-		if (!aimed()) {
-			if (aimTimedOut()) finish();
+		if (!rotation.aimed()) {
+			if (rotation.aimTimedOut()) finish();
 			return;
 		}
 		tries++;
-		useHeldItem(player);
+		rotation.useHeldItem(player);
 		aim(player, center(cell));
 	}
 
@@ -124,12 +125,10 @@ public class LiquidSteal extends RotatingModule {
 				break;
 			}
 		}
-		if (target == null || !IllusionClient.MODULES.claimSlot(this)) return;
+		if (target == null || !slotSelector.select(slot)) return;
 
 		cell = target;
 		tries = 0;
-		previousSlot = player.inventory.selectedSlot;
-		player.inventory.selectedSlot = slot;
 		aim(player, center(cell));
 	}
 
@@ -143,15 +142,13 @@ public class LiquidSteal extends RotatingModule {
 	}
 
 	private void aim(LocalClientPlayerEntity player, Vec3d point) {
-		aim(RotationUtils.rotationTo(player.getEyePosition(1.0F), point));
+		rotation.aim(point);
 	}
 
 	private void finish() {
-		if (previousSlot != -1 && minecraft.player != null) minecraft.player.inventory.selectedSlot = previousSlot;
-		IllusionClient.MODULES.releaseSlot(this);
-		release();
+		slotSelector.restore();
+		rotation.release();
 		if (cell != null) placed.removeLong(cell);
-		previousSlot = -1;
 		cell = null;
 	}
 

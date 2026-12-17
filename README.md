@@ -13,6 +13,11 @@ An independent, fully open source ghost client for Minecraft 1.8.9, written from
 
 ![Screenshot](.forgejo/assets/preview.png)
 
+## Support
+
+- Report bugs on [Codeberg](https://codeberg.org/IllusionClient/client/issues).
+- Ask questions on the [Discord](https://discord.com/invite/rzgm3C8YWu).
+
 ## Credits
 
 - [Inter](https://rsms.me/inter/). Used under [OFL](licenses/Inter-OFL.txt).

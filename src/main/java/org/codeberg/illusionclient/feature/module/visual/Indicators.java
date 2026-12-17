@@ -23,11 +23,13 @@ import org.codeberg.illusionclient.feature.module.api.Description;
 import org.codeberg.illusionclient.feature.module.api.Module;
 import org.codeberg.illusionclient.feature.module.api.ModuleInfo;
 import org.codeberg.illusionclient.feature.module.api.ObsHidden;
-import org.codeberg.illusionclient.feature.ui.Draw;
 import org.codeberg.illusionclient.util.HiddenLayer;
 import org.lwjgl.opengl.GL11;
 
 import java.awt.*;
+
+import static org.codeberg.illusionclient.feature.ui.Ui.CANVAS;
+import static org.codeberg.illusionclient.feature.ui.Ui.colors;
 
 @Description("Points at incoming projectiles around your crosshair.")
 @ObsHidden
@@ -37,13 +39,13 @@ public class Indicators extends Module {
 
 	private final Minecraft minecraft = Minecraft.getInstance();
 
-	@Section("Warn For")
+	@Section("Warn for")
 	@Description("Warns for arrows in flight.")
 	@Check("Arrows")
 	public boolean arrows = true;
 
 	@Description("Warns for thrown ender pearls.")
-	@Check("Ender Pearls")
+	@Check("Ender pearls")
 	public boolean pearls = true;
 
 	@Description("Warns for fireballs.")
@@ -52,7 +54,7 @@ public class Indicators extends Module {
 
 	@Section("Conditions")
 	@Description("Only warns for projectiles moving toward you.")
-	@Check("Coming Closer")
+	@Check("Coming closer")
 	public boolean comingCloser = true;
 
 	@Description("Projectiles farther than this are ignored.")
@@ -101,8 +103,8 @@ public class Indicators extends Module {
 			float cos = (float) -Math.cos(angle);
 			float baseX = centerX + sin * radius;
 			float baseY = centerY + cos * radius;
-			Draw.pointer(baseX + sin * 3.0F, baseY + cos * 3.0F, sin, cos, 6.0F, color.getRGB());
-			Draw.flush();
+			CANVAS.pointer(baseX + sin * 3.0F, baseY + cos * 3.0F, sin, cos, 6.0F, color.getRGB(), colors().tooltip());
+			CANVAS.flush();
 
 			int iconX = Math.round(baseX - sin * (ICON / 2.0F + 4.0F) - ICON / 2.0F);
 			int iconY = Math.round(baseY - cos * (ICON / 2.0F + 4.0F) - ICON / 2.0F);

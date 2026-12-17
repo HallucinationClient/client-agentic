@@ -7,25 +7,12 @@ import net.minecraft.util.math.MathHelper;
 import org.codeberg.illusionclient.IllusionClient;
 import org.codeberg.illusionclient.event.api.Listen;
 import org.codeberg.illusionclient.event.player.JumpYawEvent;
-import org.codeberg.illusionclient.event.player.MoveInputEvent;
-import org.codeberg.illusionclient.event.player.RotationSentEvent;
-import org.codeberg.illusionclient.event.player.ServerPitchEvent;
-import org.codeberg.illusionclient.event.player.ServerYawEvent;
-import org.codeberg.illusionclient.event.player.StrafeYawEvent;
 import org.codeberg.illusionclient.event.player.UpdateSprintEvent;
-import org.codeberg.illusionclient.event.render.ModelRotationEvent;
 import org.codeberg.illusionclient.feature.module.movement.Sprint;
-import org.codeberg.illusionclient.util.MoveUtils;
 import org.codeberg.illusionclient.util.RotationUtils;
-import org.codeberg.illusionclient.util.SimulatedPlayer;
 
 public final class RotationManager {
 	public enum Strafe { SILENT, STRICT, OFF }
-
-	private static final double MAX_DRIFT = 0.5D;
-	private static final double DRIFT_TOLERANCE = 0.03D;
-	private static final double PROGRESS_WEIGHT = 0.001D;
-	private static final double MIN_PROGRESS = 0.4D;
 
 	private final Minecraft minecraft = Minecraft.getInstance();
 	private boolean active;
@@ -38,12 +25,6 @@ public final class RotationManager {
 	private boolean model;
 	private final float[] modelRotation = new float[6];
 	private final float[] savedRotation = new float[6];
-	private boolean steering;
-	private boolean keepForward;
-	private double driftX;
-	private double driftZ;
-	private double lastX;
-	private double lastZ;
 
 	public RotationManager() {
 		IllusionClient.BUS.subscribe(this);
@@ -77,28 +58,13 @@ public final class RotationManager {
 		return active ? this.pitch : pitch;
 	}
 
-	private float moveYaw(float yaw) {
+	public float moveYaw(float yaw) {
 		return active && strafe != Strafe.OFF ? this.yaw : yaw;
-	}
-
-	@Listen
-	public void onStrafeYaw(StrafeYawEvent event) {
-		event.yaw = moveYaw(event.yaw);
 	}
 
 	@Listen(priority = 1)
 	public void onJumpYaw(JumpYawEvent event) {
 		event.yaw = moveYaw(event.yaw);
-	}
-
-	@Listen
-	public void onServerYaw(ServerYawEvent event) {
-		event.yaw = yaw(event.yaw);
-	}
-
-	@Listen
-	public void onServerPitch(ServerPitchEvent event) {
-		event.pitch = pitch(event.pitch);
 	}
 
 	@Listen(priority = -1)
@@ -111,10 +77,8 @@ public final class RotationManager {
 		boolean enabled = sprint.isEnabled();
 		boolean backwards = enabled && sprint.backwards;
 		boolean sideways = enabled && sprint.sideways;
-		keepForward = false;
 		if (!active || strafe != Strafe.SILENT) return true;
 
-		keepForward = !backwards && !sideways;
 		LocalClientPlayerEntity player = minecraft.player;
 		float forward = Math.signum(player.input.movementForward);
 		float strafing = Math.signum(player.input.movementSideways);
@@ -124,66 +88,23 @@ public final class RotationManager {
 		return serverForward < 0 ? backwards : sideways;
 	}
 
-	@Listen
-	public void onMoveInput(MoveInputEvent event) {
+	public void correctStrafe() {
 		LocalClientPlayerEntity player = minecraft.player;
-		float magnitude = Math.max(Math.abs(player.forwardSpeed), Math.abs(player.sidewaysSpeed));
-		if (!active || strafe != Strafe.SILENT || magnitude == 0.0F) {
-			steering = false;
-			driftX = 0.0D;
-			driftZ = 0.0D;
-			return;
-		}
+		float modifier = Math.max(Math.abs(player.forwardSpeed), Math.abs(player.sidewaysSpeed));
+		if (!active || strafe != Strafe.SILENT || modifier == 0.0F) return;
 
-		double[] heading = MoveUtils.inputDirection(player.yaw, player.forwardSpeed, player.sidewaysSpeed);
-		double length = Math.hypot(heading[0], heading[1]);
-		double headingX = heading[0] / length;
-		double headingZ = heading[1] / length;
-		double drift = steering ? Math.clamp(sideways(driftX + player.x - lastX, driftZ + player.z - lastZ, headingX, headingZ), -MAX_DRIFT, MAX_DRIFT) : 0.0D;
-		driftX = drift * headingZ;
-		driftZ = -drift * headingX;
-		steering = true;
-		lastX = player.x;
-		lastZ = player.z;
-
-		float bestForward = 0.0F;
-		float bestSideways = 0.0F;
-		double bestCost = Double.MAX_VALUE;
-		for (int forward = -1; forward <= 1; forward++) {
-			for (int sideways = -1; sideways <= 1; sideways++) {
-				if (keepForward && player.isSprinting() && forward <= 0) continue;
-
-				double[] motion = MoveUtils.inputDirection(yaw, forward, sideways);
-				double progress = (motion[0] * headingX + motion[1] * headingZ) / Math.max(1.0D, Math.hypot(forward, sideways));
-				if (progress < MIN_PROGRESS) continue;
-
-				SimulatedPlayer simulated = SimulatedPlayer.of(player);
-				simulated.yaw = yaw;
-				simulated.holdSprint = true;
-				simulated.forward = forward * magnitude;
-				simulated.sideways = sideways * magnitude;
-				simulated.tick();
-				double error = Math.abs(drift + sideways(simulated.x() - player.x, simulated.z() - player.z, headingX, headingZ));
-				double cost = Math.max(error, DRIFT_TOLERANCE) - progress * PROGRESS_WEIGHT;
-				if (cost < bestCost) {
-					bestCost = cost;
-					bestForward = forward * magnitude;
-					bestSideways = sideways * magnitude;
-				}
-			}
-		}
-		player.forwardSpeed = bestForward;
-		player.sidewaysSpeed = bestSideways;
+		float forward = Math.signum(player.forwardSpeed);
+		float sideways = Math.signum(player.sidewaysSpeed);
+		double difference = Math.toRadians(player.yaw - yaw);
+		double sin = Math.sin(difference);
+		double cos = Math.cos(difference);
+		player.forwardSpeed = Math.round(forward * cos + sideways * sin) * modifier;
+		player.sidewaysSpeed = Math.round(sideways * cos - forward * sin) * modifier;
 	}
 
-	private static double sideways(double x, double z, double headingX, double headingZ) {
-		return x * headingZ - z * headingX;
-	}
-
-	@Listen
-	public void onRotationSent(RotationSentEvent event) {
-		sentYaw = event.yaw;
-		sentPitch = event.pitch;
+	public void rotationSent(float yaw, float pitch) {
+		sentYaw = yaw;
+		sentPitch = pitch;
 		LocalClientPlayerEntity player = minecraft.player;
 		model = active || lastActive;
 		lastActive = active;
@@ -197,13 +118,11 @@ public final class RotationManager {
 		active = false;
 	}
 
-	@Listen
-	public void onModelRotation(ModelRotationEvent event) {
-		if (event.pre) event.swapped = swapModelRotation(event.entity);
-		else setModelRotation(event.entity, savedRotation);
+	public void restoreModelRotation(LivingEntity entity) {
+		setModelRotation(entity, savedRotation);
 	}
 
-	private boolean swapModelRotation(LivingEntity entity) {
+	public boolean swapModelRotation(LivingEntity entity) {
 		if (!model || entity != minecraft.player) return false;
 
 		savedRotation[0] = entity.lastHeadYaw;

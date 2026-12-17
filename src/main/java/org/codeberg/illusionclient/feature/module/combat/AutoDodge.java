@@ -37,7 +37,7 @@ import org.codeberg.illusionclient.util.MouseUtils;
 import org.codeberg.illusionclient.util.SimulatedPlayer;
 import org.codeberg.illusionclient.util.input.InputState;
 
-@ModuleInfo(name = "Auto Dodge", category = Category.COMBAT)
+@ModuleInfo(name = "Auto dodge", category = Category.COMBAT)
 @Description("Strafes or jumps out of the way of incoming arrows, fireballs, fishing rods and thrown items.")
 public class AutoDodge extends Module {
 	private static final double HIT_MARGIN = 0.3D;
@@ -53,7 +53,7 @@ public class AutoDodge extends Module {
 	public boolean arrows = true;
 
 	@Description("Dodges fishing rod bobbers.")
-	@Check("Fishing Rods")
+	@Check("Fishing rods")
 	public boolean rods = true;
 
 	@Description("Dodges snowballs, eggs, ender pearls and thrown potions.")
@@ -79,7 +79,7 @@ public class AutoDodge extends Module {
 
 	@Description("Starts blocking this long plus your ping before the hit lands.")
 	@Requires("block")
-	@Slider(value = "Block Lead (ms)", min = 0.0F, max = 500.0F)
+	@Slider(value = "Block lead (ms)", min = 0.0F, max = 500.0F)
 	public float blockLead = 100.0F;
 
 	@Description("How far ahead projectiles and your movement are predicted.")

@@ -24,10 +24,6 @@ group = project.maven_group
 
 sourceSets {
     standalone
-    docs {
-        compileClasspath += main.output + main.compileClasspath
-        runtimeClasspath += main.output + main.runtimeClasspath
-    }
 }
 
 repositories {
@@ -37,6 +33,7 @@ repositories {
 	maven {
 		url = "https://repo.awruff.dog/releases"
 	}
+	mavenLocal()
 }
 
 dependencies {
@@ -46,6 +43,10 @@ dependencies {
 	implementation libs.eventbus
 	include libs.eventbus
 	annotationProcessor libs.eventbus
+	implementation libs.ui
+	include libs.ui
+	modImplementation libs.ui.ornithe
+	include libs.ui.ornithe
 
 	ploceus.dependOsl(libs.versions.osl.get())
 }
@@ -93,29 +94,6 @@ jar {
     from('licenses') {
         into 'licenses'
     }
-}
-
-tasks.register('docs', JavaExec) {
-    group = 'documentation'
-    description = 'Generates the module documentation page.'
-
-    def output = layout.buildDirectory.file('docs/index.html')
-    def runDir = layout.buildDirectory.dir('docs-run')
-    def docsVersion = version.toString()
-    def channel = providers.gradleProperty('channel').orElse('stable')
-
-    inputs.property 'version', docsVersion
-    inputs.property 'channel', channel
-    outputs.file output
-
-    classpath = sourceSets.docs.runtimeClasspath
-    mainClass = 'org.codeberg.illusionclient.docs.DocsGenerator'
-    workingDir = runDir
-    argumentProviders.add({
-        [output.get().asFile.absolutePath, docsVersion, channel.get()]
-    } as CommandLineArgumentProvider)
-
-    doFirst { runDir.get().asFile.mkdirs() }
 }
 
 tasks.named('runClient', JavaExec) {

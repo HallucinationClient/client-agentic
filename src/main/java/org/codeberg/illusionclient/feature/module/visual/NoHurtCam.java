@@ -10,7 +10,7 @@ import org.codeberg.illusionclient.feature.module.api.ObsHidden;
 
 import java.lang.reflect.Field;
 
-@ModuleInfo(name = "No Hurt Cam", category = Category.VISUAL)
+@ModuleInfo(name = "No hurt cam", category = Category.VISUAL)
 @Description("Stops the camera from shaking when you take damage. Also toggles the matching setting in AxolotlClient and Argentum Extras.")
 @ObsHidden(ObsHidden.Level.NO)
 public class NoHurtCam extends Module {

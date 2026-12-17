@@ -12,7 +12,6 @@ import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.HitResult;
-import org.codeberg.illusionclient.IllusionClient;
 import org.codeberg.illusionclient.event.api.Listen;
 import org.codeberg.illusionclient.event.input.InputEvent;
 import org.codeberg.illusionclient.event.world.WorldLoadEvent;
@@ -20,20 +19,21 @@ import org.codeberg.illusionclient.feature.config.api.Slider;
 import org.codeberg.illusionclient.feature.module.api.Category;
 import org.codeberg.illusionclient.feature.module.api.Description;
 import org.codeberg.illusionclient.feature.module.api.ModuleInfo;
-import org.codeberg.illusionclient.feature.module.api.RotatingModule;
+import org.codeberg.illusionclient.feature.module.api.SlotSelector;
+import org.codeberg.illusionclient.feature.module.api.Module;
+import org.codeberg.illusionclient.feature.module.api.Rotation;
 import org.codeberg.illusionclient.util.ItemUtils;
-import org.codeberg.illusionclient.util.RotationUtils;
 
-@ModuleInfo(name = "Auto Extinguish", category = Category.PLAYER)
+@ModuleInfo(name = "Auto extinguish", category = Category.PLAYER)
 @Description("Places water under you when you're on fire, then picks it back up.")
-public class AutoExtinguish extends RotatingModule {
+public class AutoExtinguish extends Module {
 	private static final double BUCKET_REACH = 5.0D;
 	private static final int MAX_PICKUP_TRIES = 5;
 	private static final int MAX_WAIT_TICKS = 40;
 	private final Minecraft minecraft = Minecraft.getInstance();
 
 	@Description("How long the water stays before it's picked back up. It also waits for the fire to go out.")
-	@Slider(value = "Pickup Delay (ms)", min = 0.0F, max = 1000.0F)
+	@Slider(value = "Pickup delay (ms)", min = 0.0F, max = 1000.0F)
 	public float pickupDelay = 100.0F;
 
 	@Description("Time between placements.")
@@ -44,14 +44,15 @@ public class AutoExtinguish extends RotatingModule {
 
 	private Stage stage = Stage.IDLE;
 	private BlockPos cell;
-	private int previousSlot = -1;
 	private int timer;
 	private int confirmTicks;
+	private final Rotation rotation = new Rotation();
+	private final SlotSelector slotSelector = new SlotSelector();
 
 	@Override
 	public void onDisable() {
 		finish();
-		stopRotating();
+		rotation.stopRotating();
 	}
 
 	@Listen
@@ -74,16 +75,16 @@ public class AutoExtinguish extends RotatingModule {
 					finish();
 					return;
 				}
-				if (!aimed()) {
-					if (aimTimedOut()) finish();
+				if (!rotation.aimed()) {
+					if (rotation.aimTimedOut()) finish();
 					return;
 				}
-				useHeldItem(player);
+				rotation.useHeldItem(player);
 				timer = 0;
 				stage = Stage.PLACED;
 			}
 			case PLACED -> {
-				if (++timer < MAX_WAIT_TICKS && (timer < Math.max(ticks(pickupDelay), serverTicks()) || player.isOnFire() && player.isInWater())) return;
+				if (++timer < MAX_WAIT_TICKS && (timer < Math.max(ticks(pickupDelay), rotation.serverTicks()) || player.isOnFire() && player.isInWater())) return;
 				timer = 0;
 				stage = Stage.PICKUP;
 				if (!waterSource(cell) || !aim(player, center(cell))) finish();
@@ -93,14 +94,14 @@ public class AutoExtinguish extends RotatingModule {
 					finish();
 					return;
 				}
-				if (!aimed()) {
-					if (aimTimedOut()) finish();
+				if (!rotation.aimed()) {
+					if (rotation.aimTimedOut()) finish();
 					return;
 				}
 				timer++;
-				useHeldItem(player);
-				release();
-				confirmTicks = serverTicks();
+				rotation.useHeldItem(player);
+				rotation.release();
+				confirmTicks = rotation.serverTicks();
 				stage = Stage.CONFIRM;
 			}
 			case CONFIRM -> {
@@ -126,11 +127,9 @@ public class AutoExtinguish extends RotatingModule {
 		if (!replaceable(feet) || replaceable(feet.down())) return;
 
 		Vec3d point = new Vec3d(feet.getX() + 0.5D, feet.getY(), feet.getZ() + 0.5D);
-		if (!visible(player, point, feet.down()) || !IllusionClient.MODULES.claimSlot(this)) return;
+		if (!visible(player, point, feet.down()) || !slotSelector.select(slot)) return;
 
 		cell = feet;
-		previousSlot = player.inventory.selectedSlot;
-		player.inventory.selectedSlot = slot;
 		aim(player, point);
 		stage = Stage.PLACE;
 	}
@@ -148,16 +147,15 @@ public class AutoExtinguish extends RotatingModule {
 		if (eye.distanceTo(point) > BUCKET_REACH) return false;
 
 		boolean above = MathHelper.floor(player.x) == cell.getX() && MathHelper.floor(player.z) == cell.getZ();
-		aim(above ? new float[]{aimYaw(), 90.0F} : RotationUtils.rotationTo(eye, point));
+		if (above) rotation.aim(new float[]{rotation.aimYaw(), 90.0F});
+		else rotation.aim(point);
 		return true;
 	}
 
 	private void finish() {
-		if (previousSlot != -1 && minecraft.player != null) minecraft.player.inventory.selectedSlot = previousSlot;
+		slotSelector.restore();
 		if (stage != Stage.IDLE) timer = ticks(cooldown);
-		IllusionClient.MODULES.releaseSlot(this);
-		release();
-		previousSlot = -1;
+		rotation.release();
 		cell = null;
 		stage = Stage.IDLE;
 	}

@@ -15,23 +15,28 @@ import org.codeberg.illusionclient.feature.module.api.Category;
 import org.codeberg.illusionclient.feature.module.api.Description;
 import org.codeberg.illusionclient.feature.module.api.Module;
 import org.codeberg.illusionclient.feature.module.api.ModuleInfo;
+import org.codeberg.illusionclient.feature.module.api.SlotSelector;
 import org.codeberg.illusionclient.feature.module.client.Weapons;
 import org.codeberg.illusionclient.util.CombatUtils;
 
-@ModuleInfo(name = "Auto Weapon", category = Category.COMBAT, aliases = {"AutoSword"})
+@ModuleInfo(name = "Auto weapon", category = Category.COMBAT, aliases = {"AutoSword"})
 @Description("Selects your weapon for you when aiming on a player.")
 public class AutoWeapon extends Module {
 	private final Minecraft minecraft = Minecraft.getInstance();
-
 	@Description("The amount of time to aim on a player before activating.")
-	@Slider(value = "Activation Time", min = 0.0F, max = 250.0F)
+	@Slider(value = "Activation time", min = 0.0F, max = 250.0F)
 	public float activationTime = 150.0F;
 
 	@Description("Only activates while the attack key is held.")
-	@Check("Left Mouse Pressed")
+	@Check("Left mouse pressed")
 	public boolean leftMousePressed = true;
 
+	private final SlotSelector slotSelector = new SlotSelector();
 	private int countdown;
+
+	public AutoWeapon() {
+		slotSelector.swapBack = false;
+	}
 
 	@Override
 	public void onEnable() {
@@ -40,7 +45,7 @@ public class AutoWeapon extends Module {
 
 	@Override
 	public void onDisable() {
-		IllusionClient.MODULES.releaseSlot(this);
+		slotSelector.restore();
 	}
 
 	@Listen
@@ -52,13 +57,13 @@ public class AutoWeapon extends Module {
 
 		if (!conditionsMet(player)) {
 			countdown = ticks(activationTime);
-			IllusionClient.MODULES.releaseSlot(this);
+			slotSelector.restore();
 			return;
 		}
 
 		if (countdown > 0) {
 			countdown--;
-			IllusionClient.MODULES.releaseSlot(this);
+			slotSelector.restore();
 			return;
 		}
 
@@ -73,9 +78,7 @@ public class AutoWeapon extends Module {
 			}
 		}
 
-		if (slotToUse == -1 || !IllusionClient.MODULES.claimSlot(this)) return;
-
-		inventory.selectedSlot = slotToUse;
+		if (slotToUse != -1) slotSelector.select(slotToUse);
 	}
 
   	private boolean hasTarget(LocalClientPlayerEntity player) {

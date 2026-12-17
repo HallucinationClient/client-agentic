@@ -1,5 +1,6 @@
 package org.codeberg.illusionclient.feature.module.client;
 
+import org.codeberg.illusionclient.feature.config.api.Check;
 import org.codeberg.illusionclient.feature.config.api.ColorPicker;
 import org.codeberg.illusionclient.feature.config.api.Combo;
 import org.codeberg.illusionclient.feature.module.api.Category;
@@ -7,18 +8,30 @@ import org.codeberg.illusionclient.feature.module.api.Description;
 import org.codeberg.illusionclient.feature.module.api.Module;
 import org.codeberg.illusionclient.feature.module.api.ModuleInfo;
 import org.codeberg.illusionclient.feature.module.api.ObsHidden;
+import org.codeberg.illusionclient.feature.ui.Casing;
 import org.codeberg.illusionclient.feature.ui.ClickGui;
 import org.codeberg.illusionclient.feature.ui.FramesGui;
 import org.codeberg.illusionclient.feature.ui.PanelGui;
+import org.codeberg.illusionclient.ui.AtlasFont;
+import org.codeberg.illusionclient.ui.Font;
+import org.codeberg.illusionclient.ui.ornithe.MinecraftFont;
 import org.lwjgl.input.Keyboard;
 
 import java.awt.*;
+import java.util.HashMap;
+import java.util.Map;
 
 @Description("Opens this menu.")
 @ObsHidden
 @ModuleInfo(name = "ClickGui", category = Category.CLIENT, bind = Keyboard.KEY_RSHIFT)
 public class ClickGuiModule extends Module {
-	@Description("Panel shows one window with a sidebar, Frames shows a draggable window per category.")
+	public static final Font INTER = new AtlasFont(Map.of(
+		Font.Weight.REGULAR, new AtlasFont.Face("illusion:font/inter_regular", 10, 19, 29, 38),
+		Font.Weight.MEDIUM, new AtlasFont.Face("illusion:font/inter_medium", 10, 19, 29, 38),
+		Font.Weight.SEMIBOLD, new AtlasFont.Face("illusion:font/inter_semibold", 12, 23, 35, 46)),
+		1.37F);
+
+	@Description("Panel shows one window with a sidebar. Frames shows a draggable window per category; it is deprecated and will be removed.")
 	@Combo(value = "Style", options = {"Panel", "Frames"})
 	public String style = "Panel";
 
@@ -30,12 +43,60 @@ public class ClickGuiModule extends Module {
 	@Combo(value = "Scale", options = {"Game", "1x", "2x", "3x", "4x"})
 	public String scale = "Game";
 
+	@Description("How module names are capitalized here, in notifications and in breadcrumbs.")
+	@Combo(value = "Module case", options = {"Headline", "Sentence", "Lowercase", "Uppercase"})
+	public String moduleCase = "Headline";
+
+	@Description("Writes module names without spaces, like KillAura.")
+	@Check("Remove spaces")
+	public boolean removeSpaces = false;
+
+	@Description("How setting names are capitalized.")
+	@Combo(value = "Setting case", options = {"Headline", "Sentence", "Lowercase", "Uppercase"})
+	public String settingCase = "Headline";
+
 	@Description("The accent color of this menu.")
 	@ColorPicker("Color")
 	public Color color = new Color(41, 227, 143);
 
+	@SuppressWarnings("removal")
 	private FramesGui frames;
 	private PanelGui panel;
+	private String fontName;
+	private Font fontFace;
+	private final Map<String, String> moduleLabels = new HashMap<>(), settingLabels = new HashMap<>();
+	private int labelsVersion;
+
+	public static Font font(String name) {
+		return name.equals("Inter") ? INTER : MinecraftFont.INSTANCE;
+	}
+
+	public Font font() {
+		if (!font.equals(fontName)) {
+			fontName = font;
+			fontFace = font(font);
+		}
+		return fontFace;
+	}
+
+	public String moduleLabel(String name) {
+		return label(moduleLabels, name, moduleCase, removeSpaces);
+	}
+
+	public String settingLabel(String name) {
+		return label(settingLabels, name, settingCase, false);
+	}
+
+	private String label(Map<String, String> labels, String name, String mode, boolean removeSpaces) {
+		if (labelsVersion != detailsVersion()) {
+			labelsVersion = detailsVersion();
+			moduleLabels.clear();
+			settingLabels.clear();
+		}
+		String label = labels.get(name);
+		if (label == null) labels.put(name, label = Casing.apply(name, mode, removeSpaces));
+		return label;
+	}
 
 	public int scale() {
 		return scale.equals("Game") ? 0 : scale.charAt(0) - '0';
@@ -51,6 +112,7 @@ public class ClickGuiModule extends Module {
 		panel().resetPosition();
 	}
 
+	@SuppressWarnings("removal")
 	private FramesGui frames() {
 		if (frames == null) frames = new FramesGui();
 		return frames;

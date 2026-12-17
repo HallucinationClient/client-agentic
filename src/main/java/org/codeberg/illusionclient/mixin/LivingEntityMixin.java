@@ -1,11 +1,14 @@
 package org.codeberg.illusionclient.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.entity.living.LivingEntity;
 import org.codeberg.illusionclient.IllusionClient;
 import org.codeberg.illusionclient.event.player.JumpDelayEvent;
 import org.codeberg.illusionclient.event.player.JumpEvent;
 import org.codeberg.illusionclient.event.player.JumpYawEvent;
+import org.codeberg.illusionclient.event.player.MoveEvent;
 import org.codeberg.illusionclient.util.PlayerUtils;
 import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
@@ -38,5 +41,17 @@ public class LivingEntityMixin {
 		JumpYawEvent event = JumpYawEvent.of(yaw);
 		IllusionClient.BUS.publish(event);
 		return event.yaw;
+	}
+
+	@WrapOperation(method = "moveRelative(FF)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/living/LivingEntity;move(DDD)V"))
+	private void illusion$move(LivingEntity entity, double x, double y, double z, Operation<Void> original) {
+		if (!PlayerUtils.isLocalPlayer(entity)) {
+			original.call(entity, x, y, z);
+			return;
+		}
+
+		MoveEvent event = MoveEvent.of(x, y, z);
+		IllusionClient.BUS.publish(event);
+		original.call(entity, event.x, event.y, event.z);
 	}
 }
