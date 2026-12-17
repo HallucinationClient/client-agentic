@@ -23,6 +23,8 @@ import org.codeberg.illusionclient.feature.module.combat.AutoLava;
 import org.codeberg.illusionclient.feature.module.combat.AutoProjectiles;
 import org.codeberg.illusionclient.feature.module.combat.AutoWeapon;
 import org.codeberg.illusionclient.feature.module.combat.Backtrack;
+import org.codeberg.illusionclient.feature.module.combat.BowAimbot;
+import org.codeberg.illusionclient.feature.module.combat.BowAimbot;
 import org.codeberg.illusionclient.feature.module.combat.CombatJump;
 import org.codeberg.illusionclient.feature.module.combat.criticals.Criticals;
 import org.codeberg.illusionclient.feature.module.combat.hitselect.HitSelect;
@@ -55,6 +57,7 @@ import org.codeberg.illusionclient.feature.module.player.BedWars;
 import org.codeberg.illusionclient.feature.module.player.Blink;
 import org.codeberg.illusionclient.feature.module.player.blockin.BlockIn;
 import org.codeberg.illusionclient.feature.module.player.BridgeAssist;
+import org.codeberg.illusionclient.feature.module.player.ChestAura;
 import org.codeberg.illusionclient.feature.module.player.ChestStealer;
 import org.codeberg.illusionclient.feature.module.player.Clutch;
 import org.codeberg.illusionclient.feature.module.player.FastMine;
@@ -79,6 +82,7 @@ import org.codeberg.illusionclient.feature.module.visual.NoHurtCam;
 import org.codeberg.illusionclient.feature.module.visual.Notifications;
 import org.codeberg.illusionclient.feature.module.visual.Pointers;
 import org.codeberg.illusionclient.feature.module.visual.TargetHud;
+import org.codeberg.illusionclient.feature.module.visual.ViewClip;
 import org.codeberg.illusionclient.util.SwapHook;
 
 import java.util.Arrays;
@@ -111,6 +115,7 @@ public final class ModuleManager {
 			new AutoProjectiles(),
 			new AutoWeapon(),
 			new Backtrack(),
+			new BowAimbot(),
 			new CombatJump(),
 			new Criticals(),
 			new HitSelect(),
@@ -143,6 +148,7 @@ public final class ModuleManager {
 			new Blink(),
 			new BlockIn(),
 			new BridgeAssist(),
+			new ChestAura(),
 			new ChestStealer(),
 			new Clutch(),
 			new FastMine(),
@@ -164,6 +170,7 @@ public final class ModuleManager {
 			new NoHurtCam(),
 			new Pointers(),
 			new TargetHud(),
+			new ViewClip(),
 			new CreateProfile(),
 			new GenerateProfile(),
 			new Notifications()

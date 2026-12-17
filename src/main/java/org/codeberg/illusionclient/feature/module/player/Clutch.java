@@ -9,6 +9,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.living.player.LocalClientPlayerEntity;
 import net.minecraft.client.options.KeyBinding;
 import net.minecraft.entity.living.player.PlayerInventory;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Direction;
@@ -20,6 +22,7 @@ import org.codeberg.illusionclient.event.api.Listen;
 import org.codeberg.illusionclient.event.player.PickEvent;
 import org.codeberg.illusionclient.feature.config.api.Check;
 import org.codeberg.illusionclient.feature.config.api.Combo;
+import org.codeberg.illusionclient.feature.config.api.MultiSelect;
 import org.codeberg.illusionclient.feature.config.api.Section;
 import org.codeberg.illusionclient.feature.config.api.Slider;
 import org.codeberg.illusionclient.feature.module.api.Category;
@@ -34,6 +37,7 @@ import org.codeberg.illusionclient.util.SimulatedPlayer;
 
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
 
 @ModuleInfo(name = "Clutch", category = Category.PLAYER)
 @Description("Places blocks under you when you're about to fall.")
@@ -41,6 +45,7 @@ public class Clutch extends Module {
 	private static final int PREDICT_TICKS = 2;
 	private static final double FACE_INSET = 0.05D;
 	private static final Direction[] HORIZONTAL = {Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST};
+	private static final String[] FALLBACK_ORDER = {"Cobweb", "Slime block", "Ladder", "Water bucket"};
 	private final Minecraft minecraft = Minecraft.getInstance();
 	private final Random random = new Random();
 	private final Object2IntOpenHashMap<BlockPos> depths = new Object2IntOpenHashMap<>();
@@ -70,6 +75,10 @@ public class Clutch extends Module {
 	@Description("Swaps to hotbar blocks.")
 	@Combo(value = "Select blocks", options = {"No", "On depletion", "Always"})
 	public String selectBlocks = "Always";
+
+	@Description("Other items to clutch with when you have no blocks. Ladder needs a wall, water needs a floor.")
+	@MultiSelect(value = "Fallbacks", options = {"Cobweb", "Slime block", "Ladder", "Water bucket"})
+	public Set<String> fallbacks = Set.of("Cobweb", "Slime block", "Water bucket");
 
 	@Description("Only places against the sides of blocks, so you stay at the same height.")
 	@Check("Only place sideways")
@@ -177,7 +186,7 @@ public class Clutch extends Module {
 			return;
 		}
 
-		plan = falling && ItemUtils.isBlock(player.inventory.getSelectedItem()) ? plan(player, path, targetY) : null;
+		plan = falling && kind(player.inventory.getSelectedItem()) != null ? plan(player, path, targetY) : null;
 		long now = System.currentTimeMillis();
 		if (plan == null) {
 			if (now < plannedAt + (long) snapDelay) return;
@@ -235,7 +244,7 @@ public class Clutch extends Module {
 	}
 
 	private boolean useful(LocalClientPlayerEntity player, HitResult target) {
-		if (onlySideways && target.face.getAxis() == Direction.Axis.Y) return false;
+		if (!faceAllowed(target.face, kind(player.inventory.getSelectedItem()))) return false;
 		BlockPos cell = target.getPos().offset(target.face);
 		return depths.containsKey(cell) && !player.getShape().intersects(cellBox(cell));
 	}
@@ -284,6 +293,8 @@ public class Clutch extends Module {
 	}
 
 	private Plan candidate(LocalClientPlayerEntity player, BlockPos cell, BlockPos support, Direction face, int depth) {
+		if (!faceAllowed(face, kind(player.inventory.getSelectedItem()))) return null;
+
 		Vec3d eye = player.getEyePosition(1.0F);
 		Vec3d center = faceCenter(support, face);
 		if ((eye.x - center.x) * face.getOffsetX() + (eye.y - center.y) * face.getOffsetY() + (eye.z - center.z) * face.getOffsetZ() <= 0.0D) return null;
@@ -328,12 +339,52 @@ public class Clutch extends Module {
 	}
 
 	private void selectBlocks(PlayerInventory inventory) {
-		boolean always = selectBlocks.equals("Always") && !ItemUtils.isBlock(inventory.getSelectedItem());
-		boolean depleted = selectBlocks.equals("On depletion") && lastBlock != null && inventory.selectedSlot == lastSlot && inventory.getSelectedItem() == null;
-		int slot = active && (always || depleted) ? ItemUtils.bestBlockSlot(inventory, lastBlock) : -1;
+		boolean always = selectBlocks.equals("Always") && kind(inventory.getSelectedItem()) == null;
+		boolean depleted = selectBlocks.equals("On depletion") && lastSlot >= 0 && inventory.selectedSlot == lastSlot && kind(inventory.getSelectedItem()) == null;
+		int slot = active && (always || depleted) ? clutchSlot(inventory) : -1;
 		if (slot != -1) SlotSelector.switchTo(slot);
 		lastBlock = ItemUtils.block(inventory.getSelectedItem());
 		lastSlot = inventory.selectedSlot;
+	}
+
+	private int clutchSlot(PlayerInventory inventory) {
+		int block = ItemUtils.bestBlockSlot(inventory, lastBlock);
+		if (block != -1) return block;
+
+		for (String item : FALLBACK_ORDER) {
+			if (!fallbacks.contains(item)) continue;
+			int slot = fallbackSlot(inventory, item);
+			if (slot != -1) return slot;
+		}
+		return -1;
+	}
+
+	private static int fallbackSlot(PlayerInventory inventory, String item) {
+		for (int slot = 0; slot < PlayerInventory.getHotbarSize(); slot++) {
+			String kind = kind(inventory.items[slot]);
+			if (kind != null && kind.equals(item)) return slot;
+		}
+		return -1;
+	}
+
+	private static String kind(ItemStack stack) {
+		if (ItemUtils.isBlock(stack)) {
+			Block block = ItemUtils.block(stack);
+			if (block == Blocks.WEB) return "Cobweb";
+			if (block == Blocks.SLIME) return "Slime block";
+			if (block == Blocks.LADDER) return "Ladder";
+			return "Blocks";
+		}
+		if (stack != null && stack.getItem() == Items.WATER_BUCKET) return "Water bucket";
+		return null;
+	}
+
+	private boolean faceAllowed(Direction face, String kind) {
+		if (kind == null) return false;
+		if (onlySideways && face.getAxis() == Direction.Axis.Y) return false;
+		if (kind.equals("Ladder")) return face.getAxis() != Direction.Axis.Y;
+		if (kind.equals("Water bucket")) return face == Direction.UP;
+		return true;
 	}
 
 	private boolean empty(BlockPos pos) {
