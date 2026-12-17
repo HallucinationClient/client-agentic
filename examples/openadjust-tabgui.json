@@ -3,6 +3,8 @@
   "name": "OpenAdjust TabGUI",
   "width": 260,
   "height": 120,
+  "default_x": 0.01,
+  "default_y": 0.05,
   "parts": [
     {
       "type": "tabgui",

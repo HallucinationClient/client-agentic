@@ -6,17 +6,25 @@ import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.network.PlayerInfo;
 import net.minecraft.client.network.handler.ClientPlayNetworkHandler;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.living.player.PlayerEntity;
+import net.minecraft.network.packet.Packet;
+import net.minecraft.network.packet.s2c.play.EntityEventS2CPacket;
 import org.codeberg.illusionclient.IllusionClient;
+import org.codeberg.illusionclient.event.network.PacketReceiveEvent;
 import org.codeberg.illusionclient.event.player.PlayerTickEvent;
 import org.codeberg.illusionclient.feature.module.api.Module;
 import org.codeberg.illusionclient.feature.module.client.ClickGuiModule;
 
 public final class Statistics {
+	private static final byte DEATH_EVENT = 3;
 	private final long start = System.nanoTime();
 	public final Object2LongMap<String> toggles = new Object2LongOpenHashMap<>();
 	public long previousPlaytime;
 	public long autoClicks;
 	public long bestCombo;
+	public int kills;
+	public int deaths;
 
 	public long playtime() {
 		return previousPlaytime + (System.nanoTime() - start) / 1_000_000L;
@@ -51,5 +59,17 @@ public final class Statistics {
 	@Listen
 	public void onPlayerTick(PlayerTickEvent event) {
 		bestCombo = Math.max(bestCombo, IllusionClient.COMBAT.combo());
+	}
+
+	@Listen
+	public void onPacketReceive(PacketReceiveEvent event) {
+		Packet<?> packet = event.packet();
+		if (!(packet instanceof EntityEventS2CPacket status) || status.getEvent() != DEATH_EVENT) return;
+
+		Minecraft minecraft = Minecraft.getInstance();
+		if (minecraft.world == null) return;
+		Entity entity = status.getEntity(minecraft.world);
+		if (entity == minecraft.player) deaths++;
+		else if (entity instanceof PlayerEntity) kills++;
 	}
 }

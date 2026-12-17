@@ -1,0 +1,18 @@
+{
+  "id": "openadjust-session-information",
+  "name": "OpenAdjust Session Information",
+  "width": "auto",
+  "min_width": 93,
+  "height": 32,
+  "default_x": 0.01,
+  "default_y": 0.68,
+  "parts": [
+    {
+      "type": "sessioninfo",
+      "x": 0,
+      "y": 0,
+      "min_width": 93,
+      "accent": "accent"
+    }
+  ]
+}

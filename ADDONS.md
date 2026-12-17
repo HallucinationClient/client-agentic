@@ -118,6 +118,7 @@ Element fields:
 
 - `id`, `name`: identification. The id must be unique; `name` is what the HUD editor lists.
 - `width`, `height`: base size in GUI pixels. `width` may be `auto` to grow with text, with `min_width` as the floor.
+- `default_x`, `default_y`: optional screen fractions used the first time the element is loaded.
 - `padding_right`: extra room added to an automatic width.
 - `requires`: `target` hides the element while no target is tracked. Omit it to always show.
 - `background`: `color`, `radius`, `outline`, `outline_width`. Colors accept `#RRGGBB`, `#AARRGGBB`, `accent` for the ClickGUI accent or a decimal integer. Alpha `FF` is assumed for six digit colors.
@@ -133,9 +134,10 @@ Part types:
 - `head`: `x`, `y`, `size`, `radius`, `hat`, `hurt_tint`. Uses the target's skin head.
 - `items`: `x`, `y`, `size`, `spacing`. Draws the target's held item and armor in a row.
 - `tabgui`: `x`, `y`, `width`, `row_height`, `background`, `accent`, `gradient`, `auto_close`, `settings`, `text_color`, `active_color`, `selected_color`, `categories`. Builds a keyboard-driven category/module/settings menu from the live module list. Up/Down moves, Right/Enter opens, Left backs out, Enter toggles a module or changes an option. `categories` is an optional list of category names; the default is Client, Combat, Movement, Player and Visual. The `active_color` is used for enabled modules and `selected_color` for the focused row.
+- `sessioninfo`: `x`, `y`, `min_width`, `background`, `outline`, `accent`, `title`, `title_color`, `name_color`, `value_color`, `kdr_color`, `bar_color`. Draws the account head, session name, session playtime, K/D ratio and kills/total bar. The panel width follows the session name with a minimum of 93 px.
 
 Placeholders in text and bar values: `{target_name}`, `{target_health}`, `{target_max_health}`, `{target_health_percent}`, `{target_absorption}`, `{target_health_change}`, `{target_armor}`, `{target_distance}`, plus the generic ones from text elements: `{fps}`, `{ping}`, `{name}`, `{health}`, `{food}`, `{armor}`, `{x}`, `{y}`, `{z}`, `{playtime}`, `{clicks}`, `{modules}` and `{time}`.
 
-Examples are `examples/target-hud.json`, `examples/openadjust-target-hud.json` and `examples/openadjust-tabgui.json`. The OpenAdjust TargetHUD reproduces the 24 px head/name/items/health bar box; the TabGUI reproduces the category/module/settings columns with the dark 49 px panels, 8 px rows and accent selection bar.
+Examples are `examples/target-hud.json`, `examples/openadjust-target-hud.json`, `examples/openadjust-tabgui.json` and `examples/openadjust-session-info.json`. The OpenAdjust TargetHUD reproduces the 24 px head/name/items/health bar box; the TabGUI reproduces the category/module/settings columns with the dark 49 px panels, 8 px rows and accent selection bar; the Session Information widget reproduces the account head, session name, playtime, KDR and kills bar panel.
 
 

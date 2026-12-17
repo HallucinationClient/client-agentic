@@ -88,8 +88,8 @@ public final class HudManager {
 				state.scale = old.scale;
 				state.enabled = old.enabled;
 			} else if (!layout.has(element.id())) {
-				state.x = 0.02F;
-				state.y = 0.06F + jsonElements.size() * 0.05F;
+				state.x = element.defaultX() >= 0.0F ? element.defaultX() : 0.02F;
+				state.y = element.defaultY() >= 0.0F ? element.defaultY() : 0.06F + jsonElements.size() * 0.05F;
 			}
 		}
 	}

@@ -52,6 +52,8 @@ public final class JsonHudElement implements HudElement {
 	private final float minWidth;
 	private final float height;
 	private final float paddingRight;
+	private final float defaultX;
+	private final float defaultY;
 	private final boolean requiresTarget;
 	private final String backgroundColor;
 	private final float backgroundRadius;
@@ -60,13 +62,15 @@ public final class JsonHudElement implements HudElement {
 	private final List<Part> parts;
 
 	private JsonHudElement(String id, String name, float fixedWidth, float minWidth, float height, float paddingRight,
-		boolean requiresTarget, String backgroundColor, float backgroundRadius, String outlineColor, float outlineWidth, List<Part> parts) {
+		float defaultX, float defaultY, boolean requiresTarget, String backgroundColor, float backgroundRadius, String outlineColor, float outlineWidth, List<Part> parts) {
 		this.id = id;
 		this.name = name;
 		this.fixedWidth = fixedWidth;
 		this.minWidth = minWidth;
 		this.height = height;
 		this.paddingRight = paddingRight;
+		this.defaultX = defaultX;
+		this.defaultY = defaultY;
 		this.requiresTarget = requiresTarget;
 		this.backgroundColor = backgroundColor;
 		this.backgroundRadius = backgroundRadius;
@@ -120,6 +124,8 @@ public final class JsonHudElement implements HudElement {
 		float height = number(json, "height", 0.0F);
 		float minWidth = number(json, "min_width", 80.0F);
 		float paddingRight = number(json, "padding_right", 0.0F);
+		float defaultX = number(json, "default_x", -1.0F);
+		float defaultY = number(json, "default_y", -1.0F);
 		float fixedWidth = width.equalsIgnoreCase("auto") ? -1.0F : HudValues.number(width, null, 0.0F, height, 0.0F);
 		if (id.isEmpty() || height <= 0.0F || fixedWidth == 0.0F && width.equalsIgnoreCase("auto") == false) {
 			IllusionClient.LOGGER.warn("Ignoring HUD element with missing id, width or height");
@@ -142,7 +148,7 @@ public final class JsonHudElement implements HudElement {
 				if (part != null) parts.add(part);
 			}
 		}
-		out.add(new JsonHudElement(id, name, fixedWidth, minWidth, height, paddingRight, requiresTarget,
+		out.add(new JsonHudElement(id, name, fixedWidth, minWidth, height, paddingRight, defaultX, defaultY, requiresTarget,
 			backgroundColor, backgroundRadius, outlineColor, outlineWidth, parts));
 	}
 
@@ -157,6 +163,7 @@ public final class JsonHudElement implements HudElement {
 			case "head" -> new HeadPart(json);
 			case "items" -> new ItemsPart(json);
 			case "tabgui" -> new TabGuiPart(json);
+			case "sessioninfo" -> new SessionPart(json);
 			default -> null;
 		};
 	}
@@ -169,6 +176,14 @@ public final class JsonHudElement implements HudElement {
 	@Override
 	public String name() {
 		return name;
+	}
+
+	public float defaultX() {
+		return defaultX;
+	}
+
+	public float defaultY() {
+		return defaultY;
 	}
 
 	@Override
@@ -723,6 +738,109 @@ public final class JsonHudElement implements HudElement {
 				depth = 0;
 				idleTicks = 0;
 			}
+		}
+	}
+
+	private static final class SessionPart implements Part {
+		private static final float HEADER = 9.0F;
+		private static final float CONTENT_HEIGHT = 22.5F;
+		private static final float PANEL_HEIGHT = HEADER + CONTENT_HEIGHT;
+		private static final TextStyle TITLE_STYLE = new TextStyle(7.5F, Font.Weight.MEDIUM);
+		private static final TextStyle NAME_STYLE = new TextStyle(9.5F, Font.Weight.SEMIBOLD);
+		private static final TextStyle VALUE_STYLE = new TextStyle(7.5F, Font.Weight.MEDIUM);
+
+		private final String x, y, minWidth, background, outline, accent, title, titleColor, nameColor, valueColor, kdrColor, barColor;
+
+		private SessionPart(JsonObject json) {
+			x = spec(json, "x", "0");
+			y = spec(json, "y", "0");
+			minWidth = spec(json, "min_width", "93");
+			background = spec(json, "background", "#8C131313");
+			outline = spec(json, "outline", "#8C1B1B1B");
+			accent = spec(json, "accent", "accent");
+			title = string(json, "title", "Session Information");
+			titleColor = spec(json, "title_color", "#F0F0F0DE");
+			nameColor = spec(json, "name_color", "#D7DBD5D7");
+			valueColor = spec(json, "value_color", "#D7DBD5D7");
+			kdrColor = spec(json, "kdr_color", "#E6E1DCEB");
+			barColor = spec(json, "bar_color", "#8CA2A2A2");
+		}
+
+		@Override
+		public float measure(PlayerEntity target, float width, float height) {
+			return value(x, 0.0F) + panelWidth();
+		}
+
+		@Override
+		public void render(PlayerEntity target, float width, float height) {
+			Minecraft minecraft = Minecraft.getInstance();
+			String name = minecraft.getSession() == null ? "Player" : minecraft.getSession().getUsername();
+			Font font = ClickGuiModule.font("Inter");
+			float left = value(x, 0.0F);
+			float top = value(y, 0.0F);
+			float panelWidth = panelWidth();
+
+			int backgroundValue = color(background, 0x8C131313);
+			int outlineValue = color(outline, 0x8C1B1B1B);
+			CANVAS.rect(left, top, panelWidth, PANEL_HEIGHT, backgroundValue);
+			CANVAS.rect(left, top, panelWidth, HEADER, backgroundValue);
+			CANVAS.rect(left, top + HEADER, panelWidth, 0.5F, outlineValue);
+			CANVAS.roundedOutline(left, top, panelWidth, PANEL_HEIGHT, 0.0F, 0.5F, outlineValue);
+
+			CANVAS.text(title, left + panelWidth / 2.0F - CANVAS.width(title, TITLE_STYLE, font) / 2.0F, top + 4.0F,
+				color(titleColor, 0xF0F0F0DE), TITLE_STYLE, font);
+
+			PlayerEntity player = minecraft.player;
+			if (player instanceof ClientPlayerEntity client) {
+				Texture skin = MinecraftBackend.texture(client.getSkinTextureLocation());
+				float headX = left + 4.0F;
+				float headY = top + 12.5F;
+				CANVAS.roundedTexture(skin, headX, headY, 16.0F, 0.0F, 8 / SKIN_SIZE, 8 / SKIN_SIZE, 16 / SKIN_SIZE, 16 / SKIN_SIZE, 0xFFFFFFFF);
+				if (client.isModelPartVisible(PlayerModelPart.HAT)) {
+					CANVAS.roundedTexture(skin, headX, headY, 16.0F, 0.0F, 40 / SKIN_SIZE, 8 / SKIN_SIZE, 48 / SKIN_SIZE, 16 / SKIN_SIZE, 0xFFFFFFFF);
+				}
+			}
+
+			CANVAS.text(name, left + 23.5F, top + 13.5F, color(nameColor, 0xD7DBD5D7), NAME_STYLE, font);
+
+			int kills = IllusionClient.STATS.kills;
+			int deaths = IllusionClient.STATS.deaths;
+			float kdr = deaths == 0 ? kills : kills / (float) deaths;
+			String kdrText = String.format(Locale.ROOT, "%.2f KDR", kdr);
+			float kdrLeft = left + panelWidth - 3.0F - CANVAS.width(kdrText, VALUE_STYLE, font);
+			CANVAS.text(kdrText, kdrLeft, top + 24.5F, color(kdrColor, 0xE6E1DCEB), VALUE_STYLE, font);
+			CANVAS.text(duration(IllusionClient.STATS.playtime()), left + 22.5F, top + 24.5F, color(valueColor, 0xD7DBD5D7), VALUE_STYLE, font);
+
+			float barLeft = left + 22.5F;
+			float barTop = top + 20.0F;
+			float barWidth = panelWidth - 25.5F;
+			int barBackground = color(barColor, 0x8CA2A2A2);
+			CANVAS.rect(barLeft, barTop, barWidth, 1.0F, barBackground);
+			float fraction = kills + deaths == 0 ? 0.0F : kills / (float) (kills + deaths);
+			int accentValue = color(accent, 0xFF29E38F);
+			CANVAS.rect(barLeft, barTop, barWidth * fraction, 1.0F, (accentValue & 0xFFFFFF) | 0xC3000000);
+		}
+
+		private float panelWidth() {
+			Minecraft minecraft = Minecraft.getInstance();
+			String name = minecraft.getSession() == null ? "Player" : minecraft.getSession().getUsername();
+			Font font = ClickGuiModule.font("Inter");
+			return Math.max(value(minWidth, 93.0F), CANVAS.width(name, NAME_STYLE, font) * 1.42F + 35.0F);
+		}
+
+		private float value(String expression, float fallback) {
+			return HudValues.number(expression, null, 0.0F, 0.0F, fallback);
+		}
+
+		private static String duration(long millis) {
+			long seconds = millis / 1000L % 60L;
+			long minutes = millis / 60000L;
+			long hours = millis / 3600000L;
+			long days = millis / 86400000L;
+			if (days >= 1L) return String.format(Locale.ROOT, "%dd %dh %dm", days, hours % 24L, minutes % 60L);
+			if (hours % 24L > 0L) return String.format(Locale.ROOT, "%dh %dm %ds", hours % 24L, minutes % 60L, seconds);
+			if (minutes % 60L > 0L) return String.format(Locale.ROOT, "%dm %ds", minutes % 60L, seconds);
+			return String.format(Locale.ROOT, "%ds", seconds);
 		}
 	}
 
