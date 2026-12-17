@@ -22,11 +22,14 @@ import org.codeberg.illusionclient.feature.config.api.Check;
 import org.codeberg.illusionclient.feature.config.api.Section;
 import org.codeberg.illusionclient.feature.module.api.Category;
 import org.codeberg.illusionclient.feature.module.api.Description;
+import org.codeberg.illusionclient.feature.module.api.GameFilter;
 import org.codeberg.illusionclient.feature.module.api.Module;
 import org.codeberg.illusionclient.feature.module.api.ModuleInfo;
 import org.codeberg.illusionclient.feature.module.visual.Notifications;
 
+import java.util.HashSet;
 import java.util.Locale;
+import java.util.Set;
 
 @ModuleInfo(name = "Game detector", category = Category.CLIENT)
 @Description("Reads the scoreboard to tell which minigame you're playing and whether you're actually in a game.")
@@ -59,10 +62,6 @@ public class GameDetector extends Module {
 	private static final String[] LOBBY_WORDS = {"lobby", "hub", "waiting", "loading", "starting"};
 	private static final String[] ENTITY_WHITELIST = {":", "Vazio!", "Rumble Box", "Divine Drop"};
 	private final Minecraft minecraft = Minecraft.getInstance();
-
-	@Description("Stops Chest stealer from taking items in Bed Wars while you're in a game.")
-	@Check("Chest stealer waits in Bed Wars")
-	public boolean chestStealerBedWars = false;
 
 	@Description("Shows a notification when the detected game changes.")
 	@Check("Notify on change")
@@ -103,19 +102,21 @@ public class GameDetector extends Module {
 
 	private String game = "";
 	private boolean playing;
+	private final Set<Module> suppressed = new HashSet<>();
 
 	public static String current() {
 		return IllusionClient.MODULES.get(GameDetector.class).game;
 	}
 
+	public static String[] gameNames() {
+		String[] names = new String[GAMES.length];
+		for (int i = 0; i < GAMES.length; i++) names[i] = GAMES[i][1];
+		return names;
+	}
+
 	public static boolean isInGame() {
 		GameDetector detector = IllusionClient.MODULES.get(GameDetector.class);
 		return !detector.isEnabled() || detector.playing;
-	}
-
-	public static boolean blocksChestStealer() {
-		GameDetector detector = IllusionClient.MODULES.get(GameDetector.class);
-		return detector.isEnabled() && detector.chestStealerBedWars && detector.playing && detector.game.equals("Bed Wars");
 	}
 
 	@Override
@@ -128,12 +129,14 @@ public class GameDetector extends Module {
 	public void onDisable() {
 		game = "";
 		playing = false;
+		restoreSuppressed();
 	}
 
 	@Listen
 	public void onWorldLoad(WorldLoadEvent event) {
 		game = "";
 		playing = false;
+		restoreSuppressed();
 	}
 
 	@Listen
@@ -150,6 +153,30 @@ public class GameDetector extends Module {
 			if (notify && !detected.isEmpty()) Notifications.post("Detected " + detected);
 		}
 		playing = inGame();
+		applyFilters();
+	}
+
+	private void restoreSuppressed() {
+		for (Module module : suppressed) {
+			if (module.gameFilter.restore) module.setEnabled(true);
+		}
+		suppressed.clear();
+	}
+
+	private void applyFilters() {
+		for (Module module : IllusionClient.MODULES.modules) {
+			if (module == this || !module.toggleable) continue;
+
+			GameFilter filter = module.gameFilter;
+			boolean allowed = filter.allows(game, playing);
+			if (!allowed && module.isEnabled()) {
+				suppressed.add(module);
+				module.setEnabled(false);
+			} else if (allowed && suppressed.contains(module)) {
+				suppressed.remove(module);
+				if (filter.restore) module.setEnabled(true);
+			}
+		}
 	}
 
 	private String detect() {

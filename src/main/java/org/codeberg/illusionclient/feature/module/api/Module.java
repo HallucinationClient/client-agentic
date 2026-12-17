@@ -13,6 +13,7 @@ import java.util.List;
 public abstract class Module {
 	protected static final float MS_PER_TICK = 50.0F;
 
+	public final GameFilter gameFilter = new GameFilter();
 	public final String name;
 	public final String key;
 	public final Category category;
@@ -61,6 +62,7 @@ public abstract class Module {
 				for (Mode<?> each : modes.list) link(found, each, each);
 			}
 			link(found, this, null);
+			link(found, gameFilter, null);
 			options = found;
 		}
 		return options;

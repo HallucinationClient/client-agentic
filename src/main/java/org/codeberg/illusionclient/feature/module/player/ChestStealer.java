@@ -33,7 +33,6 @@ import org.codeberg.illusionclient.feature.module.api.Category;
 import org.codeberg.illusionclient.feature.module.api.Description;
 import org.codeberg.illusionclient.feature.module.api.Module;
 import org.codeberg.illusionclient.feature.module.api.ModuleInfo;
-import org.codeberg.illusionclient.feature.module.client.GameDetector;
 import org.codeberg.illusionclient.mixin.InventoryMenuScreenAccessor;
 import org.codeberg.illusionclient.util.HiddenLayer;
 import org.codeberg.illusionclient.util.StatUtils;
@@ -263,7 +262,7 @@ public class ChestStealer extends Module {
 			path.clear();
 			timer.start(System.currentTimeMillis(), startDelay);
 		}
-		if (ignored || recordedStarts != null || GameDetector.blocksChestStealer() || !inventory.claim(this) || player.inventory.getCursorItem() != null) return;
+		if (ignored || recordedStarts != null || !inventory.claim(this) || player.inventory.getCursorItem() != null) return;
 
 		InventoryCleaner cleaner = IllusionClient.MODULES.get(InventoryCleaner.class);
 		for (int count = 0; count < MAX_CLICKS_PER_TICK; count++) {
