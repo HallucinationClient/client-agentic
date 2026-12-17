@@ -18,6 +18,7 @@ import org.codeberg.illusionclient.event.api.Listen;
 import org.codeberg.illusionclient.event.render.Render2DEvent;
 import org.codeberg.illusionclient.event.render.Render3DEvent;
 import org.codeberg.illusionclient.feature.config.api.Check;
+import org.codeberg.illusionclient.feature.config.api.ColorPicker;
 import org.codeberg.illusionclient.feature.config.api.Combo;
 import org.codeberg.illusionclient.feature.config.api.Requires;
 import org.codeberg.illusionclient.feature.config.api.Section;
@@ -32,6 +33,7 @@ import org.codeberg.illusionclient.util.HiddenLayer;
 import org.codeberg.illusionclient.util.render.EspRenderer;
 import org.lwjgl.opengl.GL11;
 
+import java.awt.Color;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
@@ -60,6 +62,19 @@ public class Nametags extends Module {
 	@Description("Shows your own name tag in third person.")
 	@Check("Show own")
 	public boolean self = false;
+
+	@Description("Shows name tags for invisible players.")
+	@Check("Invisibles")
+	public boolean invisibles = true;
+
+	@Description("Display name color for friends. Off keeps the vanilla color.")
+	@Check("Friend color")
+	public boolean friendColor = false;
+
+	@Description("The color friends' names are drawn in.")
+	@Requires("friendColor")
+	@ColorPicker("Friend text color")
+	public Color friendTextColor = new Color(0x55FF55);
 
 	@Description("Keeps name tags the same size no matter how far away the player is.")
 	@Check("Distance scaling")
@@ -156,7 +171,8 @@ public class Nametags extends Module {
 		}
 		GlStateManager.enableTexture();
 		GlStateManager.color4f(1.0F, 1.0F, 1.0F, 1.0F);
-		font.draw(text, -half, -9, 0xFFFFFFFF, textShadow);
+		int textColor = friendColor && Tags.has(player, Tags.FRIEND) ? friendTextColor.getRGB() : 0xFFFFFFFF;
+		font.draw(text, -half, -9, textColor, textShadow);
 
 		if (!showEquipment) return;
 		equipment.clear();
@@ -229,7 +245,7 @@ public class Nametags extends Module {
 	}
 
 	private boolean valid(PlayerEntity player) {
-		if (!player.isAlive() || player.isInvisibleTo(minecraft.player)) return false;
+		if (!player.isAlive() || !invisibles && player.isInvisibleTo(minecraft.player)) return false;
 		if (player == minecraft.player) return self && minecraft.options.perspective != 0;
 		return minecraft.player.distanceTo(player) <= range;
 	}

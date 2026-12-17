@@ -75,7 +75,7 @@ public class Esp extends Module {
 
 	@Description("Also draws invisible players.")
 	@Check("Invisibles")
-	public boolean invisibles = false;
+	public boolean invisibles = true;
 
 	@Description("Also draws you in third person.")
 	@Check("Self")
