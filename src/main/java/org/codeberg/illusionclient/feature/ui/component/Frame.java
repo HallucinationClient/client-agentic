@@ -47,7 +47,7 @@ public class Frame extends Group {
 		for (Component child : children) existing.put(((ModuleComponent) child).module, child);
 		children.clear();
 		for (Module module : IllusionClient.MODULES.modules) {
-			if (module.category == category) children.add(existing.computeIfAbsent(module, ModuleComponent::new));
+			if (!module.hudOnly && module.category == category) children.add(existing.computeIfAbsent(module, ModuleComponent::new));
 		}
 	}
 

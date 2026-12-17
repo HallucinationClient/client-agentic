@@ -6,19 +6,22 @@ import net.minecraft.client.render.Frustum;
 import net.minecraft.client.render.Window;
 import net.minecraft.client.render.entity.EntityRenderDispatcher;
 import net.minecraft.client.render.model.PlayerModelPart;
+import net.minecraft.client.render.platform.GlStateManager;
 import net.minecraft.entity.living.player.PlayerEntity;
 import net.minecraft.world.HitResult;
 import org.codeberg.illusionclient.IllusionClient;
+import org.codeberg.illusionclient.api.HudElementState;
 import org.codeberg.illusionclient.event.api.Listen;
 import org.codeberg.illusionclient.event.player.AttackEvent;
 import org.codeberg.illusionclient.event.render.Render2DEvent;
 import org.codeberg.illusionclient.event.render.Render3DEvent;
 import org.codeberg.illusionclient.event.world.WorldLoadEvent;
+import org.codeberg.illusionclient.feature.config.api.Check;
 import org.codeberg.illusionclient.feature.config.api.Combo;
-import org.codeberg.illusionclient.feature.config.api.Requires;
 import org.codeberg.illusionclient.feature.config.api.Slider;
 import org.codeberg.illusionclient.feature.module.api.Category;
 import org.codeberg.illusionclient.feature.module.api.Description;
+import org.codeberg.illusionclient.feature.module.api.HudOnly;
 import org.codeberg.illusionclient.feature.module.api.Module;
 import org.codeberg.illusionclient.feature.module.api.ModuleInfo;
 import org.codeberg.illusionclient.feature.module.api.ObsHidden;
@@ -41,6 +44,7 @@ import static org.codeberg.illusionclient.feature.ui.Ui.colors;
 
 @Description("Shows the player you're fighting and their health, on screen or above their head.")
 @ObsHidden
+@HudOnly
 @ModuleInfo(name = "Target HUD", category = Category.VISUAL)
 public class TargetHud extends Module {
 	private static final double HEAD_CLEARANCE = 0.8D;
@@ -63,24 +67,27 @@ public class TargetHud extends Module {
 	private final Smoothed bar = new Smoothed();
 	private final Smoothed armor = new Smoothed();
 	private PlayerEntity shown, barOwner;
+	private int hudWidth = MIN_WIDTH;
 
-	@Description("Screen stays where you put it, Follow Target floats above the target in the world.")
+	@Description("Screen stays where you put it, Follow Target floats above the target in the world. Drag the Screen one in the HUD editor.")
 	@Combo(value = "Position", options = {"Screen", "Follow Target"})
 	public String position = "Screen";
-
-	@Description("How far across the screen it sits, in percent. Shows a preview while this menu is open.")
-	@Requires(value = "position", is = "Screen")
-	@Slider(value = "X", min = 0.0F, max = 100.0F, step = 1.0F)
-	public float x = 50.0F;
-
-	@Description("How far down the screen it sits, in percent. Shows a preview while this menu is open.")
-	@Requires(value = "position", is = "Screen")
-	@Slider(value = "Y", min = 0.0F, max = 100.0F, step = 1.0F)
-	public float y = 80.0F;
 
 	@Description("How long it stays after you stop targeting or hitting a player.")
 	@Slider(value = "Expire time (ms)", min = 0.0F, max = 5000.0F, step = 50.0F)
 	public float expireTime = 1000.0F;
+
+	@Description("Only shows the HUD while Kill aura has a target.")
+	@Check("Kill aura targets only")
+	public boolean killAuraOnly = false;
+
+	public float hudWidth() {
+		return hudWidth;
+	}
+
+	public float hudHeight() {
+		return HEAD + PADDING * 2;
+	}
 
 	@Override
 	public void onDisable() {
@@ -121,18 +128,24 @@ public class TargetHud extends Module {
 		String name = shown.getName().replaceAll("§.", "");
 		int width = Math.max(MIN_WIDTH, HEAD + PADDING * 3 + CANVAS.width(name, LABEL.withSize(TEXT_SIZE)));
 		int height = HEAD + PADDING * 2;
+		hudWidth = width;
 		Window window = event.window();
+		HudElementState state = following() ? null : IllusionClient.HUD.moduleState(this);
+		float scale = state == null ? 1.0F : state.scale;
 		int left, top;
 		if (following()) {
 			left = Math.round(screen[0] / window.getScale()) - width / 2;
 			top = Math.round(screen[1] / window.getScale()) - height;
+		} else if (state != null) {
+			left = Math.round(state.x * window.getWidth());
+			top = Math.round(state.y * window.getHeight());
 		} else {
-			left = Math.round((window.getWidth() - width) * x / 100.0F);
-			top = Math.round((window.getHeight() - height) * y / 100.0F);
+			left = (window.getWidth() - width) / 2;
+			top = window.getHeight() - height * 2;
 		}
-		int contentLeft = left + HEAD + PADDING * 2;
-		int right = left + width - PADDING;
-		int barBottom = top + height - PADDING;
+		int contentLeft = HEAD + PADDING * 2;
+		int right = width - PADDING;
+		int barBottom = height - PADDING;
 		float target = Math.clamp(shown.getHealth() / shown.getMaxHealth(), 0.0F, 1.0F);
 		if (barOwner != shown) {
 			barOwner = shown;
@@ -142,17 +155,21 @@ public class TargetHud extends Module {
 		float fraction = bar.update(target, HEALTH_SPEED);
 
 		HiddenLayer.begin();
-		CANVAS.rounded(left, top, width, height, RADIUS, HUD_BACKGROUND);
+		GlStateManager.pushMatrix();
+		GlStateManager.translatef(left, top, 0.0F);
+		GlStateManager.scalef(scale, scale, 1.0F);
+		CANVAS.rounded(0, 0, width, height, RADIUS, HUD_BACKGROUND);
 		int healthTop = barBottom - BAR_HEIGHT * 2 - BAR_GAP;
-		CANVAS.text(name, contentLeft, top + PADDING, colors().text(), LABEL.withSize(TEXT_SIZE));
+		CANVAS.text(name, contentLeft, PADDING, colors().text(), LABEL.withSize(TEXT_SIZE));
 		bar(contentLeft, right, healthTop, fraction, Color.HSBtoRGB(fraction / 3.0F, 0.9F, 0.9F));
 		bar(contentLeft, right, barBottom - BAR_HEIGHT, armor.update(Math.clamp(shown.getArmorProtection() / 20.0F, 0.0F, 1.0F), HEALTH_SPEED), ARMOR);
 		Texture skin = MinecraftBackend.texture(((ClientPlayerEntity) shown).getSkinTextureLocation());
-		CANVAS.roundedTexture(skin, left + PADDING, top + PADDING, HEAD, HEAD_RADIUS, 8 / SKIN_SIZE, 8 / SKIN_SIZE, 16 / SKIN_SIZE, 16 / SKIN_SIZE, 0xFFFFFFFF);
+		CANVAS.roundedTexture(skin, PADDING, PADDING, HEAD, HEAD_RADIUS, 8 / SKIN_SIZE, 8 / SKIN_SIZE, 16 / SKIN_SIZE, 16 / SKIN_SIZE, 0xFFFFFFFF);
 		if (shown.isModelPartVisible(PlayerModelPart.HAT)) {
-			CANVAS.roundedTexture(skin, left + PADDING, top + PADDING, HEAD, HEAD_RADIUS, 40 / SKIN_SIZE, 8 / SKIN_SIZE, 48 / SKIN_SIZE, 16 / SKIN_SIZE, 0xFFFFFFFF);
+			CANVAS.roundedTexture(skin, PADDING, PADDING, HEAD, HEAD_RADIUS, 40 / SKIN_SIZE, 8 / SKIN_SIZE, 48 / SKIN_SIZE, 16 / SKIN_SIZE, 0xFFFFFFFF);
 		}
 		CANVAS.flush();
+		GlStateManager.popMatrix();
 		HiddenLayer.end();
 	}
 
@@ -164,9 +181,16 @@ public class TargetHud extends Module {
 	}
 
 	private PlayerEntity target() {
-		PlayerEntity aimed = IllusionClient.MODULES.get(KillAura.class).target();
-		if (aimed == null) aimed = IllusionClient.MODULES.get(AimAssist.class).target();
 		long now = System.currentTimeMillis();
+		PlayerEntity aimed = IllusionClient.MODULES.get(KillAura.class).target();
+		if (killAuraOnly) {
+			if (aimed != null) {
+				lastTarget = aimed;
+				lastSeenAt = now;
+			}
+			return aimed;
+		}
+		if (aimed == null) aimed = IllusionClient.MODULES.get(AimAssist.class).target();
 		if (aimed != null) {
 			lastTarget = aimed;
 			lastSeenAt = now;

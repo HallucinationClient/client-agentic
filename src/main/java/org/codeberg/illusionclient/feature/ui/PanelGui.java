@@ -102,11 +102,18 @@ public class PanelGui extends ClickGui {
 	private String username, welcome;
 	private int headerCount = -1, headerOn = -1, headerSize = -1;
 	private String headerLabel;
+	private HudEditor hud;
+	private int hudButtonX, hudButtonY, hudButtonWidth, hudButtonHeight;
 
 	public PanelGui() {
 		for (int i = 0; i < entryHover.length; i++) entryHover[i] = new Animation(100, Easing.OUT_CUBIC);
 		history.add(new Page(null, null));
 		load();
+	}
+
+	private void openHudEditor() {
+		if (hud == null) hud = new HudEditor();
+		hud.open();
 	}
 
 	private static boolean within(int mouseX, int mouseY, int x, int y, int width, int height) {
@@ -148,7 +155,7 @@ public class PanelGui extends ClickGui {
 			Category savedCategory = state.has("category") ? Category.valueOf(state.get("category").getAsString()) : null;
 			String moduleKey = state.has("module") ? state.get("module").getAsString() : null;
 			Module savedModule = moduleKey == null ? null
-				: IllusionClient.MODULES.modules.stream().filter(entry -> entry.key.equals(moduleKey)).findFirst().orElse(null);
+				: IllusionClient.MODULES.modules.stream().filter(entry -> entry.key.equals(moduleKey) && !entry.hudOnly).findFirst().orElse(null);
 
 			if (state.has("x")) {
 				x = state.get("x").getAsInt();
@@ -443,9 +450,17 @@ public class PanelGui extends ClickGui {
 		enter(1);
 		CANVAS.text(welcome, left, top + 2, colors().text(), LABEL);
 		CANVAS.text("Left-click toggles a module, right-click opens its settings.", left, top + 14, colors().muted(), BODY);
+
+		String hudLabel = "HUD editor";
+		hudButtonWidth = CANVAS.width(hudLabel, LABEL) + 16;
+		hudButtonHeight = 18;
+		hudButtonX = left + width - hudButtonWidth;
+		hudButtonY = top + 1;
+		CANVAS.rounded(hudButtonX, hudButtonY, hudButtonWidth, hudButtonHeight, 9.0F, colors().primaryContainer());
+		CANVAS.text(hudLabel, hudButtonX + 8, CANVAS.textY(hudButtonY, hudButtonHeight, LABEL), colors().onPrimaryContainer(), LABEL);
 		exit();
 
-		List<Module> all = IllusionClient.MODULES.modules;
+		List<Module> all = IllusionClient.MODULES.modules.stream().filter(module -> !module.hudOnly).toList();
 		int enabled = enabledCount(all);
 		Statistics statistics = IllusionClient.STATS;
 		int ping = statistics.ping();
@@ -491,7 +506,7 @@ public class PanelGui extends ClickGui {
 		int chipX = left;
 		int chipY = labelY + 14;
 		for (Module entry : all) {
-			if (!entry.isEnabled()) continue;
+			if (!entry.isEnabled() || entry.hudOnly) continue;
 
 			String label = entry.label();
 			int chipWidth = CANVAS.width(label, LABEL) + 22;
@@ -556,6 +571,11 @@ public class PanelGui extends ClickGui {
 
 		if (scroll.mouseClicked(mouseX, mouseY)) return;
 		if (!within(mouseX, mouseY, contentLeft(), contentTop(), contentWidth(), contentViewport())) return;
+
+		if (search.isEmpty() && module == null && category == null && within(mouseX, mouseY, hudButtonX, hudButtonY, hudButtonWidth, hudButtonHeight)) {
+			openHudEditor();
+			return;
+		}
 
 		if (!search.isEmpty() || module == null && category != null) {
 			for (Card card : cards) {
@@ -769,7 +789,7 @@ public class PanelGui extends ClickGui {
 		if (category != listedCategory || listedVersion != IllusionClient.MODULES.version) {
 			listedCategory = category;
 			listedVersion = IllusionClient.MODULES.version;
-			listed = IllusionClient.MODULES.modules.stream().filter(module -> module.category == category).toList();
+			listed = IllusionClient.MODULES.modules.stream().filter(module -> module.category == category && !module.hudOnly).toList();
 		}
 		return listed;
 	}
@@ -781,7 +801,7 @@ public class PanelGui extends ClickGui {
 		matchedVersion = IllusionClient.MODULES.version;
 		String needle = normalize(matchedQuery);
 		matched = IllusionClient.MODULES.modules.stream()
-			.filter(entry -> rank(entry, needle) < 5)
+			.filter(entry -> !entry.hudOnly && rank(entry, needle) < 5)
 			.sorted(Comparator.comparingInt(entry -> rank(entry, needle)))
 			.toList();
 		return matched;

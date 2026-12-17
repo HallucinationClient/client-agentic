@@ -1,0 +1,17 @@
+{
+  "id": "openadjust-target-hud",
+  "name": "OpenAdjust Target HUD",
+  "width": "auto",
+  "min_width": 80,
+  "height": 24,
+  "padding_right": 2,
+  "requires": "target",
+  "background": { "color": "#AA131313", "radius": 0 },
+  "parts": [
+    { "type": "head", "x": 2, "y": 2, "size": 16, "radius": 0, "hat": true, "hurt_tint": true },
+    { "type": "text", "text": "{target_name}", "x": 20, "y": 3.5, "size": 10, "weight": "medium", "font": "Inter", "color": "#FFE6E6EC" },
+    { "type": "items", "x": 20, "y": 10, "size": 8, "spacing": 8 },
+    { "type": "text", "text": "{target_health_change}", "x": "width - 2", "y": 15.5, "size": 8, "align": "right", "color": "#FFE6E6EC" },
+    { "type": "bar", "x": 1.5, "y": 19.5, "width": "fill", "height": 3, "value": "{target_health}", "max": "{target_max_health}", "color": "accent", "background": "#FF27272A", "radius": 0, "trail": true, "trail_color": "#FF131313", "absorption": true }
+  ]
+}

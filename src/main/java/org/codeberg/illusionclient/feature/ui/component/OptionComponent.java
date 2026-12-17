@@ -11,6 +11,10 @@ public abstract class OptionComponent extends Component {
 		this.indent = option.depth() * PADDING;
 	}
 
+	public Option option() {
+		return option;
+	}
+
 	@Override
 	public boolean visible() {
 		return option.visible();
