@@ -2,6 +2,8 @@ package org.codeberg.illusionclient.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import net.minecraft.client.entity.living.player.LocalClientPlayerEntity;
+import org.codeberg.illusionclient.IllusionClient;
+import org.codeberg.illusionclient.feature.module.movement.InventoryMove;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.living.effect.StatusEffect;
 import net.minecraft.world.World;
@@ -58,7 +60,7 @@ public abstract class LocalClientPlayerEntityMixin extends Entity {
 		at = @At(value = "FIELD", target = "Lnet/minecraft/client/entity/living/player/LocalClientPlayerEntity;yaw:F", opcode = Opcodes.GETFIELD)
 	)
 	private float illusion$serverYaw(float yaw) {
-		return IllusionClient.ROTATION.yaw(yaw);
+		return IllusionClient.ROTATION.yaw(InventoryMove.freelookYaw(yaw));
 	}
 
 	@ModifyExpressionValue(
@@ -66,7 +68,7 @@ public abstract class LocalClientPlayerEntityMixin extends Entity {
 		at = @At(value = "FIELD", target = "Lnet/minecraft/client/entity/living/player/LocalClientPlayerEntity;pitch:F", opcode = Opcodes.GETFIELD)
 	)
 	private float illusion$serverPitch(float pitch) {
-		return IllusionClient.ROTATION.pitch(pitch);
+		return IllusionClient.ROTATION.pitch(InventoryMove.freelookPitch(pitch));
 	}
 
 	@Inject(method = "sendMovementToServer", at = @At("RETURN"))

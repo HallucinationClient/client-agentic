@@ -64,7 +64,8 @@ public final class ConfigManager {
 		ConfigManager::modeOptionKeys,
 		ConfigManager::autoRodAsAutoProjectiles,
 		ConfigManager::overlayCase,
-		ConfigManager::autoToolSwapBack
+		ConfigManager::autoToolSwapBack,
+		ConfigManager::inventoryMoveModes
 	);
 	private static final int VERSION = MIGRATIONS.size();
 
@@ -213,6 +214,18 @@ public final class ConfigManager {
 
 	private static void autoToolSwapBack(JsonObject root) {
 		renameSetting(root, "AutoTool", "switchBack", "swapBack");
+	}
+
+	private static void inventoryMoveModes(JsonObject root) {
+		if (!(root.get("InventoryMove") instanceof JsonObject entry) || !(entry.get("settings") instanceof JsonObject settings)
+			|| !(settings.get("mode") instanceof JsonPrimitive mode)) return;
+
+		String old = mode.getAsString();
+		if (old.equals("Sneak")) settings.addProperty("mode", "Intave");
+		else if (old.equals("Sneak alternating")) {
+			settings.addProperty("mode", "Intave");
+			settings.addProperty("sneakSlowdown", "Alternate");
+		}
 	}
 
 	private static void renameSetting(JsonObject root, String module, String from, String to) {
@@ -658,6 +671,7 @@ public final class ConfigManager {
 				modeOptionKeys(settings);
 				overlayCase(settings);
 				autoToolSwapBack(settings);
+				inventoryMoveModes(settings);
 				loadModules(settings, keep);
 			} catch (IOException | RuntimeException e) {
 				LOGGER.error("Failed to load profile {}", name, e);

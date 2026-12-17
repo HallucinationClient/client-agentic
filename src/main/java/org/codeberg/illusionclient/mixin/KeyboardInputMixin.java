@@ -6,6 +6,7 @@ import net.minecraft.client.entity.living.player.Input;
 import net.minecraft.client.entity.living.player.KeyboardInput;
 import net.minecraft.client.options.KeyBinding;
 import org.codeberg.illusionclient.IllusionClient;
+import org.codeberg.illusionclient.feature.module.movement.InventoryMove;
 import org.codeberg.illusionclient.util.input.InputState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -34,5 +35,13 @@ public class KeyboardInputMixin extends Input {
 		float scale = sneaking ? 0.3F : 1.0F / 0.3F;
 		movementForward *= scale;
 		movementSideways *= scale;
+	}
+
+	@Inject(method = "tick", at = @At("TAIL"))
+	private void illusion$removeSneakSlowdown(CallbackInfo ci) {
+		if (!sneaking || !InventoryMove.removesSneakSlowdown()) return;
+
+		movementForward /= 0.3F;
+		movementSideways /= 0.3F;
 	}
 }
