@@ -58,7 +58,7 @@ AI-written contributions are welcome, under these rules:
 
 ## Pull requests
 
-- One change per PR.
+- One set of related changes per PR.
 - Target `master`.
 - CI must pass before merging, so run `./gradlew build` first.
 
