@@ -32,7 +32,6 @@ import org.codeberg.illusionclient.event.network.PacketReceiveEvent;
 import org.codeberg.illusionclient.event.network.PacketSendEvent;
 import org.codeberg.illusionclient.event.player.PlayerTickEvent;
 import org.codeberg.illusionclient.event.world.WorldLoadEvent;
-import org.codeberg.illusionclient.feature.config.api.Advanced;
 import org.codeberg.illusionclient.feature.config.api.Check;
 import org.codeberg.illusionclient.feature.config.api.Combo;
 import org.codeberg.illusionclient.feature.config.api.Requires;
@@ -69,7 +68,6 @@ public class InventoryMove extends Module {
 
 	@Description("Shows the inventory immediately but holds slot clicks and hotbar actions for this long before sending them to the server.")
 	@Slider(value = "Delay (ms)", min = 0.0F, max = 500.0F, step = 10.0F)
-	@Advanced
 	public float delay = 0.0F;
 
 	@Description("Stops you from jumping while an inventory is open.")
@@ -80,17 +78,14 @@ public class InventoryMove extends Module {
 	@Description("Keep leaves the vanilla sneak speed. Remove cancels the sneak slowdown. Alternate sneaks on every other tick.")
 	@Requires(value = "mode", is = "Intave")
 	@Combo(value = "Sneak slowdown", options = {"Keep", "Remove", "Alternate"})
-	@Advanced
 	public String sneakSlowdown = "Keep";
 
 	@Description("Off sends nothing. On turns your view normally while an inventory is open. Freelook only turns the camera, the server never sees it.")
 	@Combo(value = "Rotate", options = {"Off", "On", "Freelook"})
-	@Advanced
 	public String rotate = "Off";
 
 	@Description("Only works in your own inventory, not chests or crafting tables, and stops you moving items while you're walking.")
 	@Check("Legit")
-	@Advanced
 	public boolean legit = false;
 
 	@Override

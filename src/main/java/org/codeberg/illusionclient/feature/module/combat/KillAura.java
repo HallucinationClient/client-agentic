@@ -16,7 +16,6 @@ import org.codeberg.illusionclient.event.input.InputEvent;
 import org.codeberg.illusionclient.event.player.PickEvent;
 import org.codeberg.illusionclient.event.render.Render3DEvent;
 import org.codeberg.illusionclient.event.world.WorldLoadEvent;
-import org.codeberg.illusionclient.feature.config.api.Advanced;
 import org.codeberg.illusionclient.feature.config.api.Check;
 import org.codeberg.illusionclient.feature.config.api.ColorPicker;
 import org.codeberg.illusionclient.feature.config.api.Combo;
@@ -68,7 +67,6 @@ public class KillAura extends Module {
 	@Description("Stays on each target this long, then moves to the next one in attack range. 0 always picks the best.")
 	@Requires(value = "targetMode", is = "Switch")
 	@Slider(value = "Switch delay (ms)", min = 0.0F, max = 1000.0F)
-	@Advanced
 	public float switchDelay = 0.0F;
 
 	@Description("Which target to prefer.")
@@ -89,47 +87,39 @@ public class KillAura extends Module {
 
 	@Description("Only targets within this angle of your camera.")
 	@Slider(value = "FOV", min = 0.0F, max = FULL_CIRCLE)
-	@Advanced
 	public float fov = FULL_CIRCLE;
 
 	@Section("Aim")
 	@Description("Pulls horizontal aim toward the closest edge of the hitbox. 0 is center.")
 	@Slider(value = "Horizontal multipoint", min = 0.0F, max = 100.0F)
-	@Advanced
 	public float horizontalMultipoint = 0.0F;
 
 	@Description("Pulls vertical aim toward the closest edge of the hitbox. 0 is eye height.")
 	@Slider(value = "Vertical multipoint", min = 0.0F, max = 100.0F)
-	@Advanced
 	public float verticalMultipoint = 0.0F;
 
 	@Description("Wanders the aim point around the hitbox.")
 	@Slider(value = "Randomization", min = 0.0F, max = 100.0F)
-	@Advanced
 	public float randomization = 50.0F;
 
 	@Section("Visuals")
 	@Description("Draws a box around the target you're attacking.")
 	@Check("Highlight target")
-	@Advanced
 	public boolean highlightTarget = false;
 
 	@Description("The color of the target box.")
 	@Requires("highlightTarget")
 	@ColorPicker("Highlight color")
-	@Advanced
 	public Color highlightColor = new Color(0xFF5555);
 
 	@Description("Draws only the edges of the target box.")
 	@Requires("highlightTarget")
 	@Check("Outline only")
-	@Advanced
 	public boolean highlightOutline = false;
 
 	@Description("Thickness of the target box edges.")
 	@Requires("highlightOutline")
 	@Slider(value = "Highlight width", min = 1.0F, max = 10.0F)
-	@Advanced
 	public float highlightWidth = 2.0F;
 
 	private final Clicker clicker = new Clicker();

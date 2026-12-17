@@ -10,7 +10,6 @@ import org.codeberg.illusionclient.IllusionClient;
 import org.codeberg.illusionclient.event.api.Listen;
 import org.codeberg.illusionclient.event.input.InputEvent;
 import org.codeberg.illusionclient.event.render.Render3DEvent;
-import org.codeberg.illusionclient.feature.config.api.Advanced;
 import org.codeberg.illusionclient.feature.config.api.Check;
 import org.codeberg.illusionclient.feature.config.api.ColorPicker;
 import org.codeberg.illusionclient.feature.config.api.Combo;
@@ -43,67 +42,55 @@ public final class Rotation {
 	@Description("How much the turn eases in. 0 is steady, 100 slows down as it reaches the target.")
 	@Requires(value = "turnMode", is = "Smooth")
 	@Slider(value = "Acceleration", min = 0.0F, max = 100.0F)
-	@Advanced
 	public float acceleration = 100.0F;
 
 	@Description("Horizontal turn speed.")
 	@Requires(value = "turnMode", is = "Smooth")
 	@Slider(value = "Horizontal speed", min = 0.0F, max = 100.0F)
-	@Advanced
 	public float horizontalSpeed = 60.0F;
 
 	@Description("Vertical turn speed.")
 	@Requires(value = "turnMode", is = "Smooth")
 	@Slider(value = "Vertical speed", min = 0.0F, max = 100.0F)
-	@Advanced
 	public float verticalSpeed = 40.0F;
 
 	@Description("How your movement follows the rotation. Silent keeps you moving where you look, Strict moves you along the rotation like vanilla, Off ignores it.")
 	@Requires(value = "rotations", is = "Silent")
 	@Combo(value = "Rotation strafe", options = {"Silent", "Strict", "Off"})
-	@Advanced
 	public String strafe = "Silent";
 
 	@Section("Aim point")
 	@Description("Draws a box where the server sees you aiming.")
 	@Requires(value = "rotations", is = "Silent")
 	@Check("Show aim point")
-	@Advanced
 	public boolean showAimPoint = false;
 
 	@Requires("showAimPoint")
 	@Slider(value = "Aim point radius", min = 0.01F, max = 0.1F)
-	@Advanced
 	public float aimPointRadius = 0.05F;
 
 	@Requires("showAimPoint")
 	@ColorPicker(value = "Aim point color", alpha = true)
-	@Advanced
 	public Color aimPointColor = new Color(0xFF55FF55);
 
 	@Requires("showAimPoint")
 	@Check("Filled box")
-	@Advanced
 	public boolean box = true;
 
 	@Requires("showAimPoint")
 	@Check("Interpolate position")
-	@Advanced
 	public boolean interpolate = true;
 
 	@Requires("showAimPoint")
 	@Check("Outline")
-	@Advanced
 	public boolean outline = true;
 
 	@Requires("outline")
 	@ColorPicker(value = "Outline color", alpha = true)
-	@Advanced
 	public Color outlineColor = new Color(0xFF55FF55);
 
 	@Requires("outline")
 	@Slider(value = "Outline Width", min = 0.5F, max = 2.0F)
-	@Advanced
 	public float outlineWidth = 2.0F;
 
 	public double noiseSeed;
