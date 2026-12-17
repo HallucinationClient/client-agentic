@@ -48,6 +48,15 @@ public class Backtrack extends Module {
 	@Slider(value = "Maximum delay (ms)", min = 0.0F, max = 500.0F)
 	public float maximumDelay = 50.0F;
 
+	@Description("Releases held packets one at a time instead of all at once.")
+	@Check("Gradual release")
+	public boolean gradualRelease = false;
+
+	@Description("Time between releasing each held packet.")
+	@Requires("gradualRelease")
+	@Slider(value = "Release interval (ms)", min = 1.0F, max = 100.0F, step = 1.0F)
+	public float releaseInterval = 10.0F;
+
 	@Description("Only lags players hit within this time. 500 is unlimited.")
 	@Slider(value = "Maximum hurt time (ms)", min = 0.0F, max = 500.0F)
 	public float maximumHurtTime = 500.0F;
@@ -146,7 +155,7 @@ public class Backtrack extends Module {
 
 		if (lagging && ghost != null && shouldLag(target)) {
 			ghost.tick();
-			lag.hold((long) maximumDelay);
+			lag.hold((long) maximumDelay, gradualRelease ? (long) releaseInterval : 0L);
 			return;
 		}
 

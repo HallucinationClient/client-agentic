@@ -12,6 +12,7 @@ import org.codeberg.illusionclient.event.player.PlayerTickEvent;
 import org.codeberg.illusionclient.event.world.WorldLoadEvent;
 import org.codeberg.illusionclient.feature.config.api.Check;
 import org.codeberg.illusionclient.feature.config.api.Combo;
+import org.codeberg.illusionclient.feature.config.api.Requires;
 import org.codeberg.illusionclient.feature.config.api.Slider;
 import org.codeberg.illusionclient.feature.module.api.Category;
 import org.codeberg.illusionclient.feature.module.api.Description;
@@ -47,6 +48,15 @@ public class Blink extends Module {
 	@Check("Disable on block dig")
 	public boolean disableOnBlockDig = false;
 
+	@Description("Releases held packets one at a time instead of all at once.")
+	@Check("Gradual release")
+	public boolean gradualRelease = false;
+
+	@Description("Time between releasing each held packet.")
+	@Requires("gradualRelease")
+	@Slider(value = "Release interval (ms)", min = 1.0F, max = 100.0F, step = 1.0F)
+	public float releaseInterval = 10.0F;
+
 	private long endsAt;
 
 	@Override
@@ -57,8 +67,9 @@ public class Blink extends Module {
 	@Override
 	public void onEnable() {
 		endsAt = secondsFromNow(maximumDuration);
-		if (!direction.equals("Inbound")) outboundLag.hold(Long.MAX_VALUE);
-		if (!direction.equals("Outbound")) inboundLag.hold(Long.MAX_VALUE);
+		long interval = gradualRelease ? (long) releaseInterval : 0L;
+		if (!direction.equals("Inbound")) outboundLag.hold(Long.MAX_VALUE, interval);
+		if (!direction.equals("Outbound")) inboundLag.hold(Long.MAX_VALUE, interval);
 	}
 
 	@Override
