@@ -22,6 +22,7 @@ public final class LagManager {
 	private final Queue<Held> inbound = new ArrayDeque<>();
 	private final Queue<Held> outbound = new ConcurrentLinkedQueue<>();
 	private final List<Lag> lags = new CopyOnWriteArrayList<>();
+	private long lastInboundRelease, lastOutboundRelease;
 
 	public LagManager() {
 		IllusionClient.BUS.subscribe(this);
@@ -101,19 +102,34 @@ public final class LagManager {
 		}
 
 		long now = System.currentTimeMillis();
-		flush(inbound, now);
-		flush(outbound, now);
+		flush(inbound, false, now);
+		flush(outbound, true, now);
 	}
 
-	private void flush(Queue<Held> packets, long now) {
+	private long interval(boolean outbound) {
+		long min = Long.MAX_VALUE;
+		for (Lag lag : lags) {
+			if (lag.outbound == outbound && lag.interval > 0L) min = Math.min(min, lag.interval);
+		}
+		return min == Long.MAX_VALUE ? 0L : min;
+	}
+
+	private void flush(Queue<Held> packets, boolean outbound, long now) {
+		long interval = interval(outbound);
+		long last = outbound ? lastOutboundRelease : lastInboundRelease;
 		while (!packets.isEmpty() && !holds(packets.peek(), now)) {
+			if (interval > 0L && now - last < interval) break;
+
 			Held held = packets.poll();
 			try {
 				held.release.run();
 			} catch (RuntimeException e) {
 				IllusionClient.LOGGER.error("Failed to release held {}", held.packet.getClass().getSimpleName(), e);
 			}
+			if (interval > 0L) last = now;
 		}
+		if (outbound) lastOutboundRelease = last;
+		else lastInboundRelease = last;
 	}
 
 	private record Held(Packet<?> packet, boolean outbound, Runnable release, long time) {
@@ -123,13 +139,19 @@ public final class LagManager {
 		private final boolean outbound;
 		private volatile boolean active;
 		private long delay;
+		private long interval;
 
 		private Lag(boolean outbound) {
 			this.outbound = outbound;
 		}
 
 		public void hold(long delay) {
+			hold(delay, 0L);
+		}
+
+		public void hold(long delay, long interval) {
 			this.delay = delay;
+			this.interval = Math.max(0L, interval);
 			active = true;
 		}
 

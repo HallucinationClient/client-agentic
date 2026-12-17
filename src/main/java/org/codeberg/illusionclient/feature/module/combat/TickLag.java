@@ -14,6 +14,7 @@ import org.codeberg.illusionclient.event.player.AttackEvent;
 import org.codeberg.illusionclient.event.player.PickEvent;
 import org.codeberg.illusionclient.event.world.WorldLoadEvent;
 import org.codeberg.illusionclient.feature.config.api.Check;
+import org.codeberg.illusionclient.feature.config.api.Requires;
 import org.codeberg.illusionclient.feature.config.api.Slider;
 import org.codeberg.illusionclient.feature.module.api.Category;
 import org.codeberg.illusionclient.feature.module.api.Description;
@@ -49,6 +50,15 @@ public class TickLag extends Module {
 	@Check("Weapons only")
 	public boolean weaponsOnly = false;
 
+	@Description("Releases held packets one at a time instead of all at once.")
+	@Check("Gradual release")
+	public boolean gradualRelease = false;
+
+	@Description("Time between releasing each held packet.")
+	@Requires("gradualRelease")
+	@Slider(value = "Release interval (ms)", min = 1.0F, max = 100.0F, step = 1.0F)
+	public float releaseInterval = 10.0F;
+
 	private PlayerEntity target;
 	private int planned;
 	private boolean strike;
@@ -81,7 +91,7 @@ public class TickLag extends Module {
 	public void onTimer(TimerEvent event) {
 		if (planned > 0 && shifter.available() && System.currentTimeMillis() >= readyAt) {
 			shifter.freeze(planned);
-			lag.hold(Long.MAX_VALUE);
+			lag.hold(Long.MAX_VALUE, gradualRelease ? (long) releaseInterval : 0L);
 		}
 		planned = 0;
 

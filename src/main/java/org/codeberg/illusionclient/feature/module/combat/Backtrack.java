@@ -13,6 +13,7 @@ import org.codeberg.illusionclient.event.network.PacketReceiveEvent;
 import org.codeberg.illusionclient.event.player.PlayerTickEvent;
 import org.codeberg.illusionclient.event.render.Render3DEvent;
 import org.codeberg.illusionclient.event.world.WorldLoadEvent;
+import org.codeberg.illusionclient.feature.config.api.Advanced;
 import org.codeberg.illusionclient.feature.config.api.Check;
 import org.codeberg.illusionclient.feature.config.api.ColorPicker;
 import org.codeberg.illusionclient.feature.config.api.RangeSlider;
@@ -48,8 +49,18 @@ public class Backtrack extends Module {
 	@Slider(value = "Maximum delay (ms)", min = 0.0F, max = 500.0F)
 	public float maximumDelay = 50.0F;
 
+	@Description("Releases held packets one at a time instead of all at once.")
+	@Check("Gradual release")
+	public boolean gradualRelease = false;
+
+	@Description("Time between releasing each held packet.")
+	@Requires("gradualRelease")
+	@Slider(value = "Release interval (ms)", min = 1.0F, max = 100.0F, step = 1.0F)
+	public float releaseInterval = 10.0F;
+
 	@Description("Only lags players hit within this time. 500 is unlimited.")
 	@Slider(value = "Maximum hurt time (ms)", min = 0.0F, max = 500.0F)
+	@Advanced
 	public float maximumHurtTime = 500.0F;
 
 	@Description("Cooldown before lagging again.")
@@ -63,30 +74,36 @@ public class Backtrack extends Module {
 	@Section("Real position indicator")
 	@Description("Shows the target's real server position.")
 	@Check("Show ghost")
+	@Advanced
 	public boolean showGhost = true;
 
 	@Description("How visible the ghost is.")
 	@Requires("showGhost")
 	@Slider(value = "Ghost opacity", min = 0.0F, max = 100.0F)
+	@Advanced
 	public float ghostOpacity = 50.0F;
 
 	@Description("Draws a hitbox at the target's real server position. Stays hidden from OBS while OBS Proof is on.")
 	@Check("Show ESP")
+	@Advanced
 	public boolean showEsp = false;
 
 	@Description("The color of the hitbox.")
 	@Requires("showEsp")
 	@ColorPicker("Color")
+	@Advanced
 	public Color color = new Color(0xFF5555);
 
 	@Description("How thick the outline is.")
 	@Requires("showEsp")
 	@Slider(value = "Line width", min = 1.0F, max = 5.0F)
+	@Advanced
 	public float lineWidth = 2.0F;
 
 	@Description("Fills the hitbox instead of only drawing its outline.")
 	@Requires("showEsp")
 	@Check("Filled")
+	@Advanced
 	public boolean filled = false;
 
 	private PlayerEntity target;
@@ -146,7 +163,7 @@ public class Backtrack extends Module {
 
 		if (lagging && ghost != null && shouldLag(target)) {
 			ghost.tick();
-			lag.hold((long) maximumDelay);
+			lag.hold((long) maximumDelay, gradualRelease ? (long) releaseInterval : 0L);
 			return;
 		}
 

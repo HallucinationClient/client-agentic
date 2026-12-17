@@ -54,6 +54,15 @@ public class LagRange extends Module {
 	@Slider(value = "Maximum delay (ms)", min = 50.0F, max = 1000.0F)
 	public float maximumDelay = 200.0F;
 
+	@Description("Releases held packets one at a time instead of all at once.")
+	@Check("Gradual release")
+	public boolean gradualRelease = false;
+
+	@Description("Time between releasing each held packet.")
+	@Requires("gradualRelease")
+	@Slider(value = "Release interval (ms)", min = 1.0F, max = 100.0F, step = 1.0F)
+	public float releaseInterval = 10.0F;
+
 	@Section("Flush conditions")
 	@Description("Stops lagging while you reset sprint so W-taps and blockhits land on time.")
 	@Check("Sprint reset")
@@ -116,7 +125,7 @@ public class LagRange extends Module {
 	@Listen
 	public void onPlayerTick(PlayerTickEvent event) {
 		if (shouldLag()) {
-			lag.hold((long) maximumDelay);
+			lag.hold((long) maximumDelay, gradualRelease ? (long) releaseInterval : 0L);
 			trim();
 		} else {
 			stop();
