@@ -55,7 +55,8 @@ public final class HudManager {
 		TargetHud targetHud = IllusionClient.MODULES.get(TargetHud.class);
 		registerModule(targetHud, targetHud::hudWidth, targetHud::hudHeight, 0.4F, 0.8F);
 		ModOverlay overlay = IllusionClient.MODULES.get(ModOverlay.class);
-		registerModule(overlay, overlay::hudWidth, overlay::hudHeight, 0.75F, 0.02F);
+		ModuleHudElement overlayElement = registerModule(overlay, overlay::hudWidth, overlay::hudHeight, 0.75F, 0.02F);
+		overlayElement.offsets(overlay::anchorOffsetX, overlay::anchorOffsetY);
 		Notifications notifications = IllusionClient.MODULES.get(Notifications.class);
 		registerModule(notifications, notifications::hudWidth, notifications::hudHeight, 0.98F, 0.98F);
 		IllusionClient.BUS.subscribe(this);

@@ -10,6 +10,8 @@ public final class ModuleHudElement implements HudElement {
 	private final Module module;
 	private final DoubleSupplier width;
 	private final DoubleSupplier height;
+	private DoubleSupplier offsetX = () -> 0.0D;
+	private DoubleSupplier offsetY = () -> 0.0D;
 
 	public ModuleHudElement(Module module, DoubleSupplier width, DoubleSupplier height) {
 		this.module = module;
@@ -19,6 +21,19 @@ public final class ModuleHudElement implements HudElement {
 
 	public Module module() {
 		return module;
+	}
+
+	public void offsets(DoubleSupplier x, DoubleSupplier y) {
+		offsetX = x;
+		offsetY = y;
+	}
+
+	public float offsetX() {
+		return (float) offsetX.getAsDouble();
+	}
+
+	public float offsetY() {
+		return (float) offsetY.getAsDouble();
 	}
 
 	@Override

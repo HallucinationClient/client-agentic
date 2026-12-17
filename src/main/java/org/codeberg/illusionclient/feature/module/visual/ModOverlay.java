@@ -42,6 +42,11 @@ public class ModOverlay extends Module {
 	private final List<Row> rows = new ObjectArrayList<>();
 	private Row[] all;
 
+	@Section("General")
+	@Description("Which point of the list stays at the HUD position.")
+	@Combo(value = "Anchor", options = {"Top left", "Top center", "Top right", "Middle left", "Middle center", "Middle right", "Bottom left", "Bottom center", "Bottom right"})
+	public String anchor = "Top left";
+
 	@Section("Text")
 	@Description("The font of the list.")
 	@Combo(value = "Font", options = {"Minecraft", "Inter"})
@@ -117,6 +122,42 @@ public class ModOverlay extends Module {
 		return hudHeight;
 	}
 
+	public float anchorOffsetX() {
+		return switch (horizontalAlign()) {
+			case 1 -> -hudWidth / 2.0F;
+			case 2 -> -hudWidth;
+			default -> 0.0F;
+		};
+	}
+
+	public float anchorOffsetY() {
+		return switch (verticalAlign()) {
+			case 1 -> -hudHeight / 2.0F;
+			case 2 -> -hudHeight;
+			default -> 0.0F;
+		};
+	}
+
+	private int horizontalAlign() {
+		if (anchor.endsWith("right")) return 2;
+		if (anchor.endsWith("center")) return 1;
+		return 0;
+	}
+
+	private int verticalAlign() {
+		if (anchor.startsWith("Bottom")) return 2;
+		if (anchor.startsWith("Middle")) return 1;
+		return 0;
+	}
+
+	private float rowX(float width) {
+		return switch (horizontalAlign()) {
+			case 1 -> (hudWidth - width) / 2.0F;
+			case 2 -> hudWidth - width;
+			default -> 0.0F;
+		};
+	}
+
 	@Listen
 	public void onRender2D(Render2DEvent.Post event) {
 		Font font = ClickGuiModule.font(this.font);
@@ -166,14 +207,16 @@ public class ModOverlay extends Module {
 		GlStateManager.pushMatrix();
 		GlStateManager.translatef(state.x * event.window().getWidth(), state.y * event.window().getHeight(), 0.0F);
 		GlStateManager.scalef(state.scale, state.scale, 1.0F);
+		GlStateManager.translatef(anchorOffsetX(), anchorOffsetY(), 0.0F);
 
 		for (int i = 0; i < rows.size(); i++) {
 			Row row = rows.get(i);
 			float radius = i + 1 < rows.size() ? Math.min(rounding, row.width - rows.get(i + 1).width) : rounding;
 			int overhang = (int) Math.ceil(radius);
 			int y = i * step;
-			CANVAS.rounded(0, y, row.width + overhang, height, 0.0F, radius, backgroundColor.getRGB());
-			if (accentBar) CANVAS.rect(0, y, 2, height, textColor.getRGB());
+			float rowX = rowX(row.width);
+			CANVAS.rounded(rowX, y, row.width + overhang, height, 0.0F, radius, backgroundColor.getRGB());
+			if (accentBar) CANVAS.rect(horizontalAlign() == 2 ? rowX + row.width - 2.0F : rowX, y, 2, height, textColor.getRGB());
 		}
 		CANVAS.flush();
 
@@ -181,11 +224,12 @@ public class ModOverlay extends Module {
 		GlStateManager.scalef(textSize, textSize, 1.0F);
 		for (int i = 0; i < rows.size(); i++) {
 			Row row = rows.get(i);
-			float x = paddingX / textSize;
+			float rowX = rowX(row.width);
+			float x = (rowX + paddingX) / textSize;
 			float y = (i * step + paddingY) / textSize + 0.5F;
 
 			CANVAS.text(row.name, x, y, textColor.getRGB(), LABEL, font);
-			if (row.details != null) CANVAS.text(row.details, x + row.nameWidth + gap, y, detailsColor.getRGB(), LABEL, font);
+			if (row.details != null) CANVAS.text(row.details, x + (row.nameWidth + gap) / textSize, y, detailsColor.getRGB(), LABEL, font);
 		}
 		CANVAS.flush();
 		GlStateManager.popMatrix();

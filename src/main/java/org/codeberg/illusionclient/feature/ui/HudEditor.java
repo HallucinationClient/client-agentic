@@ -144,12 +144,14 @@ public class HudEditor extends ClickGui {
 		return MinecraftBackend.vanillaScale() / (float) scale;
 	}
 
-	private float elementX(HudElementState state) {
-		return state.x * width;
+	private float elementX(HudElement element, HudElementState state) {
+		float offset = element instanceof ModuleHudElement module ? module.offsetX() * state.scale * factor() : 0.0F;
+		return state.x * width + offset;
 	}
 
-	private float elementY(HudElementState state) {
-		return state.y * height;
+	private float elementY(HudElement element, HudElementState state) {
+		float offset = element instanceof ModuleHudElement module ? module.offsetY() * state.scale * factor() : 0.0F;
+		return state.y * height + offset;
 	}
 
 	private float elementWidth(HudElement element, HudElementState state) {
@@ -294,7 +296,7 @@ public class HudEditor extends ClickGui {
 			boolean module = element instanceof ModuleHudElement;
 			if (!module && !state.enabled) continue;
 
-			float x = elementX(state), y = elementY(state);
+			float x = elementX(element, state), y = elementY(element, state);
 			float elementWidth = elementWidth(element, state), elementHeight = elementHeight(element, state);
 			boolean hovered = mouseX >= x && mouseX < x + elementWidth && mouseY >= y && mouseY < y + elementHeight;
 
@@ -438,7 +440,7 @@ public class HudEditor extends ClickGui {
 			HudElementState state = state(element);
 			if (!(element instanceof ModuleHudElement) && !state.enabled) continue;
 
-			float x = elementX(state), y = elementY(state);
+			float x = elementX(element, state), y = elementY(element, state);
 			if (!inside(mouseX, mouseY, Math.round(x), Math.round(y), Math.round(elementWidth(element, state)), Math.round(elementHeight(element, state)))) continue;
 
 			selected = element;
