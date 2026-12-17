@@ -7,6 +7,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.living.LivingEntity;
 import net.minecraft.entity.living.mob.monster.Monster;
 import net.minecraft.entity.living.player.PlayerEntity;
+import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.HitResult;
 import org.codeberg.illusionclient.IllusionClient;
@@ -16,6 +17,7 @@ import org.codeberg.illusionclient.event.player.PickEvent;
 import org.codeberg.illusionclient.event.render.Render3DEvent;
 import org.codeberg.illusionclient.event.world.WorldLoadEvent;
 import org.codeberg.illusionclient.feature.config.api.Check;
+import org.codeberg.illusionclient.feature.config.api.ColorPicker;
 import org.codeberg.illusionclient.feature.config.api.Combo;
 import org.codeberg.illusionclient.feature.config.api.Requires;
 import org.codeberg.illusionclient.feature.config.api.Section;
@@ -30,7 +32,9 @@ import org.codeberg.illusionclient.feature.module.client.Weapons;
 import org.codeberg.illusionclient.mixin.MinecraftAccessor;
 import org.codeberg.illusionclient.util.CombatUtils;
 import org.codeberg.illusionclient.util.RotationUtils;
+import org.codeberg.illusionclient.util.render.EspRenderer;
 
+import java.awt.Color;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -45,6 +49,7 @@ public class KillAura extends Module {
 	private static final double TARGETING_MARGIN = 0.1D;
 	private final Minecraft minecraft = Minecraft.getInstance();
 	private final Set<LivingEntity> visited = new HashSet<>();
+	private final EspRenderer<Void> renderer = new EspRenderer<>();
 
 	@Section("Targeting")
 	@Description("Targets players.")
@@ -96,6 +101,26 @@ public class KillAura extends Module {
 	@Description("Wanders the aim point around the hitbox.")
 	@Slider(value = "Randomization", min = 0.0F, max = 100.0F)
 	public float randomization = 50.0F;
+
+	@Section("Visuals")
+	@Description("Draws a box around the target you're attacking.")
+	@Check("Highlight target")
+	public boolean highlightTarget = false;
+
+	@Description("The color of the target box.")
+	@Requires("highlightTarget")
+	@ColorPicker("Highlight color")
+	public Color highlightColor = new Color(0xFF5555);
+
+	@Description("Draws only the edges of the target box.")
+	@Requires("highlightTarget")
+	@Check("Outline only")
+	public boolean highlightOutline = false;
+
+	@Description("Thickness of the target box edges.")
+	@Requires("highlightOutline")
+	@Slider(value = "Highlight width", min = 1.0F, max = 10.0F)
+	public float highlightWidth = 2.0F;
 
 	private final Clicker clicker = new Clicker();
 
@@ -161,13 +186,25 @@ public class KillAura extends Module {
 	@Listen
 	public void onRender3D(Render3DEvent event) {
 		if (minecraft.player != null && target != null && !rotation.silent()) rotation.aim(aimPoint(event.partialTicks()));
-		if (minecraft.player == null || target == null || !clicker.ready() || CombatUtils.distanceTo(target) > Math.max(attackRange, swingRange)) {
+		if (minecraft.player != null && target != null && highlightTarget) renderHighlight(event.partialTicks());
+		if (minecraft.player == null || target == null || !clicker.ready() || CombatUtils.distanceTo(target) > Math.max(effectiveAttack(), effectiveSwing())) {
 			clicker.stop();
 			clicks = 0;
 			return;
 		}
 		clicker.advance(event.delta());
 		clicks += clicker.presses();
+	}
+
+	private void renderHighlight(float tickDelta) {
+		double x = target.prevX + (target.x - target.prevX) * tickDelta - target.x;
+		double y = target.prevY + (target.y - target.prevY) * tickDelta - target.y;
+		double z = target.prevZ + (target.z - target.prevZ) * tickDelta - target.z;
+		Box box = target.getShape().moved(x, y, z).grown(0.05D, 0.05D, 0.05D);
+		renderer.begin();
+		if (!highlightOutline) renderer.box3D(box, highlightColor.getRGB());
+		renderer.end3D();
+		renderer.outline3D(box, highlightColor.getRGB(), highlightWidth);
 	}
 
 	@Listen(priority = 1)
@@ -198,9 +235,23 @@ public class KillAura extends Module {
 		LocalClientPlayerEntity player = minecraft.player;
 		if (player == null || minecraft.world == null) return;
 
+		clampRanges();
 		target = findTarget(player);
 		if (target != null) rotation.aim(aimPoint(1.0F));
 		else rotation.release();
+	}
+
+	private void clampRanges() {
+		if (swingRange > aimRange) swingRange = aimRange;
+		if (attackRange > swingRange) attackRange = swingRange;
+	}
+
+	private float effectiveAttack() {
+		return Math.min(attackRange, effectiveSwing());
+	}
+
+	private float effectiveSwing() {
+		return Math.min(swingRange, aimRange);
 	}
 
 	private Vec3d aimPoint(float partialTicks) {
@@ -209,13 +260,13 @@ public class KillAura extends Module {
 	}
 
 	private boolean canHit(Vec3d look) {
-		if (!CombatUtils.isHovered(target, look, attackRange, TARGETING_MARGIN)) return false;
-		return !notBehindBlocks || !CombatUtils.isBlocked(target, look, attackRange, TARGETING_MARGIN);
+		if (!CombatUtils.isHovered(target, look, effectiveAttack(), TARGETING_MARGIN)) return false;
+		return !notBehindBlocks || !CombatUtils.isBlocked(target, look, effectiveAttack(), TARGETING_MARGIN);
 	}
 
 	private boolean canSwing() {
 		HitResult crosshair = minecraft.crosshairTarget;
-		return CombatUtils.distanceTo(target) <= swingRange && crosshair != null && crosshair.type == HitResult.Type.MISS;
+		return CombatUtils.distanceTo(target) <= effectiveSwing() && crosshair != null && crosshair.type == HitResult.Type.MISS;
 	}
 
 	private LivingEntity findTarget(LocalClientPlayerEntity player) {
@@ -238,7 +289,10 @@ public class KillAura extends Module {
 		}
 		if (options.isEmpty()) return null;
 
-		if (options.stream().anyMatch(this::inAttackRange)) options.removeIf(other -> !inAttackRange(other));
+		int bestTier = Integer.MAX_VALUE;
+		for (LivingEntity other : options) bestTier = Math.min(bestTier, tier(other));
+		int chosenTier = bestTier;
+		options.removeIf(other -> tier(other) != chosenTier);
 		options.sort(Comparator.comparingDouble(other -> CombatUtils.score(other, sortBy, player.yaw, player.pitch)));
 		if (!cycling) return options.getFirst();
 
@@ -250,8 +304,14 @@ public class KillAura extends Module {
 		return next;
 	}
 
+	private int tier(LivingEntity other) {
+		if (inAttackRange(other)) return 0;
+		if (CombatUtils.distanceTo(other) <= effectiveSwing()) return 1;
+		return 2;
+	}
+
 	private boolean inAttackRange(LivingEntity other) {
-		return CombatUtils.distanceTo(other) <= attackRange;
+		return CombatUtils.distanceTo(other) <= effectiveAttack();
 	}
 
 	private boolean valid(LocalClientPlayerEntity player, LivingEntity other) {

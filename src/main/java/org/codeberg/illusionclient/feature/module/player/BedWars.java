@@ -1,5 +1,7 @@
 package org.codeberg.illusionclient.feature.module.player;
 
+import it.unimi.dsi.fastutil.ints.Int2LongMap;
+import it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
@@ -60,6 +62,11 @@ public class BedWars extends Module {
 	@Slider(value = "Alert distance", min = 5.0F, max = 40.0F)
 	public float alertDistance = 15.0F;
 
+	@Description("Waits this long before alerting about the same player again.")
+	@Requires("bedAlert")
+	@Slider(value = "Alert cooldown (s)", min = 0.0F, max = 30.0F, step = 1.0F)
+	public float alertCooldown = 5.0F;
+
 	@Description("Warns you when an enemy holds a fireball, TNT, an invisibility potion, obsidian or an ender pearl.")
 	@Check("Item alerts")
 	public boolean itemAlerts = true;
@@ -84,6 +91,7 @@ public class BedWars extends Module {
 	private final IntSet near = new IntOpenHashSet();
 	private final Int2ObjectMap<String> held = new Int2ObjectOpenHashMap<>();
 	private final Object2LongMap<String> itemAlerted = new Object2LongOpenHashMap<>();
+	private final Int2LongMap bedAlerted = new Int2LongOpenHashMap();
 
 	public static boolean atDefense(BlockPos pos) {
 		Bed bed = IllusionClient.BEDS.own();
@@ -96,6 +104,7 @@ public class BedWars extends Module {
 		near.clear();
 		held.clear();
 		itemAlerted.clear();
+		bedAlerted.clear();
 	}
 
 	@Listen
@@ -103,6 +112,7 @@ public class BedWars extends Module {
 		near.clear();
 		held.clear();
 		itemAlerted.clear();
+		bedAlerted.clear();
 	}
 
 	@Listen
@@ -121,7 +131,13 @@ public class BedWars extends Module {
 				double z = bed.centerZ() - player.z;
 				boolean close = x * x + y * y + z * z <= range;
 				if (!close) near.remove(id);
-				else if (near.add(id)) alert(player.getName() + " is near your bed (" + Math.round(Math.sqrt(x * x + y * y + z * z)) + "m)");
+				else if (near.add(id)) {
+					long now = System.currentTimeMillis();
+					if (now - bedAlerted.get(id) >= (long) (alertCooldown * 1000.0F)) {
+						bedAlerted.put(id, now);
+						alert(player.getName() + " is near your bed (" + Math.round(Math.sqrt(x * x + y * y + z * z)) + "m)");
+					}
+				}
 			}
 
 			if (itemAlerts) {

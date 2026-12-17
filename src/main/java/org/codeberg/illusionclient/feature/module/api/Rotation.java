@@ -74,8 +74,20 @@ public final class Rotation {
 	public Color aimPointColor = new Color(0xFF55FF55);
 
 	@Requires("showAimPoint")
+	@Check("Filled box")
+	public boolean box = true;
+
+	@Requires("showAimPoint")
+	@Check("Interpolate position")
+	public boolean interpolate = true;
+
+	@Requires("showAimPoint")
 	@Check("Outline")
 	public boolean outline = true;
+
+	@Requires("outline")
+	@ColorPicker(value = "Outline color", alpha = true)
+	public Color outlineColor = new Color(0xFF55FF55);
 
 	@Requires("outline")
 	@Slider(value = "Outline Width", min = 0.5F, max = 2.0F)
@@ -84,6 +96,7 @@ public final class Rotation {
 	public double noiseSeed;
 	private float[] goal;
 	private Vec3d point;
+	private Vec3d shownPoint;
 	private boolean rotating;
 	private float originYaw;
 	private float originPitch;
@@ -233,13 +246,22 @@ public final class Rotation {
 		Vec3d eye = player.getEyePosition(event.partialTicks());
 		double distance = eye.distanceTo(point);
 		Vec3d look = RotationUtils.look(IllusionClient.ROTATION.sentYaw(), IllusionClient.ROTATION.sentPitch());
-		double x = eye.x + look.x * distance, y = eye.y + look.y * distance, z = eye.z + look.z * distance;
+		Vec3d raw = new Vec3d(eye.x + look.x * distance, eye.y + look.y * distance, eye.z + look.z * distance);
+		if (!interpolate) shownPoint = raw;
+		else if (shownPoint == null || shownPoint.distanceTo(raw) > 4.0D) shownPoint = raw;
+		else {
+			float alpha = 1.0F - (float) Math.exp(-24.0D * event.delta());
+			shownPoint = new Vec3d(
+				shownPoint.x + (raw.x - shownPoint.x) * alpha,
+				shownPoint.y + (raw.y - shownPoint.y) * alpha,
+				shownPoint.z + (raw.z - shownPoint.z) * alpha);
+		}
 		double radius = (double) aimPointRadius;
 
-		Box box = new Box(x - radius, y - radius, z - radius, x + radius, y + radius, z + radius);
+		Box cube = new Box(shownPoint.x - radius, shownPoint.y - radius, shownPoint.z - radius, shownPoint.x + radius, shownPoint.y + radius, shownPoint.z + radius);
 		renderer.begin();
-		renderer.box3D(box, aimPointColor.getRGB());
+		if (box) renderer.box3D(cube, aimPointColor.getRGB());
 		renderer.end3D();
-		if (outline) renderer.outline3D(box, aimPointColor.getRGB(), outlineWidth);
+		if (outline) renderer.outline3D(cube, outlineColor.getRGB(), outlineWidth);
 	}
 }

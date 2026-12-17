@@ -66,6 +66,7 @@ import org.codeberg.illusionclient.feature.module.player.Refill;
 import org.codeberg.illusionclient.feature.module.profiles.CreateProfile;
 import org.codeberg.illusionclient.feature.module.profiles.GenerateProfile;
 import org.codeberg.illusionclient.feature.module.visual.AntiDebuff;
+import org.codeberg.illusionclient.feature.module.visual.AntiInvis;
 import org.codeberg.illusionclient.feature.module.visual.bedesp.BedEsp;
 import org.codeberg.illusionclient.feature.module.visual.Bedplates;
 import org.codeberg.illusionclient.feature.module.visual.Chams;
@@ -152,6 +153,7 @@ public final class ModuleManager {
 			new NoFall(),
 			new Refill(),
 			new AntiDebuff(),
+			new AntiInvis(),
 			new BedEsp(),
 			new Bedplates(),
 			new Chams(),
