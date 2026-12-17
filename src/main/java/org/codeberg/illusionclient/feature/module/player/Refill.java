@@ -52,6 +52,10 @@ public class Refill extends Module {
 	@Check("Use non-health potions")
 	public boolean nonHealth = false;
 
+	@Description("Hides the inventory screen while refilling.")
+	@Check("Hide inventory")
+	public boolean hideInventory = false;
+
 	@Description("The mouse button the clicks are sent with. Right is unusual for real players but gets past some anticheats. Left + Right alternates, which allows faster refills.")
 	@Combo(value = "Simulate button", options = {"Left", "Right", "Left + Right"})
 	public String button = "Left";

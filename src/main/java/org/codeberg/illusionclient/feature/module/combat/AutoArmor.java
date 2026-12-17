@@ -54,6 +54,10 @@ public class AutoArmor extends Module {
 	@Check("Stop while moving")
 	public boolean stopWhileMoving = false;
 
+	@Description("Hides the inventory screen while swapping armor.")
+	@Check("Hide inventory")
+	public boolean hideInventory = false;
+
 	@Description("Keep puts the armor you take off where the new piece was. Drop throws it away.")
 	@Combo(value = "Old armor", options = {"Keep", "Drop"})
 	public String oldArmor = "Keep";
