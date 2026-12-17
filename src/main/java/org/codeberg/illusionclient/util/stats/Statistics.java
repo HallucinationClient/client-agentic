@@ -13,12 +13,14 @@ import net.minecraft.network.packet.s2c.play.EntityEventS2CPacket;
 import org.codeberg.illusionclient.IllusionClient;
 import org.codeberg.illusionclient.event.network.PacketReceiveEvent;
 import org.codeberg.illusionclient.event.player.PlayerTickEvent;
+import org.codeberg.illusionclient.event.world.WorldLoadEvent;
 import org.codeberg.illusionclient.feature.module.api.Module;
 import org.codeberg.illusionclient.feature.module.client.ClickGuiModule;
 
 public final class Statistics {
 	private static final byte DEATH_EVENT = 3;
 	private final long start = System.nanoTime();
+	private long worldStartedAt = -1L;
 	public final Object2LongMap<String> toggles = new Object2LongOpenHashMap<>();
 	public long previousPlaytime;
 	public long autoClicks;
@@ -28,6 +30,10 @@ public final class Statistics {
 
 	public long playtime() {
 		return previousPlaytime + (System.nanoTime() - start) / 1_000_000L;
+	}
+
+	public long sessionPlaytime() {
+		return worldStartedAt < 0L ? 0L : (System.nanoTime() - worldStartedAt) / 1_000_000L;
 	}
 
 	public void toggled(Module module) {
@@ -54,6 +60,11 @@ public final class Statistics {
 
 		PlayerInfo info = handler.getOnlinePlayer(minecraft.player.getUuid());
 		return info == null ? -1 : info.getPing();
+	}
+
+	@Listen
+	public void onWorldLoad(WorldLoadEvent event) {
+		worldStartedAt = System.nanoTime();
 	}
 
 	@Listen

@@ -35,7 +35,7 @@ public class CustomElementCreator extends ClickGui {
 	private static final int LEFT = 250;
 	private static final String[] META = {"id", "name", "width", "height", "default_x", "default_y"};
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-	private static final String[] PART_TYPES = {"text", "rect", "bar", "head", "items"};
+	private static final String[] PART_TYPES = {"text", "rect", "bar", "head", "items", "model"};
 
 	private final Map<String, String> meta = new LinkedHashMap<>();
 	private final List<PartEntry> parts = new ArrayList<>();
@@ -124,6 +124,7 @@ public class CustomElementCreator extends ClickGui {
 			case "bar" -> List.of("x", "y", "width", "height", "value", "max", "min", "color", "background", "trail", "absorption");
 			case "head" -> List.of("x", "y", "size", "radius", "hat", "hurt_tint");
 			case "items" -> List.of("x", "y", "size", "spacing");
+			case "model" -> List.of("x", "y", "scale", "yaw", "pitch", "source");
 			default -> List.of();
 		};
 	}
@@ -229,6 +230,7 @@ public class CustomElementCreator extends ClickGui {
 			case "bar" -> "Bar";
 			case "head" -> "Head";
 			case "items" -> "Items";
+			case "model" -> "Model";
 			default -> type;
 		};
 	}
@@ -336,6 +338,14 @@ public class CustomElementCreator extends ClickGui {
 				json.addProperty("y", 4);
 				json.addProperty("size", 8);
 				json.addProperty("spacing", 8);
+			}
+			case "model" -> {
+				json.addProperty("x", 4);
+				json.addProperty("y", 4);
+				json.addProperty("scale", 24);
+				json.addProperty("yaw", 30);
+				json.addProperty("pitch", 0);
+				json.addProperty("source", "target");
 			}
 			default -> {
 				return;

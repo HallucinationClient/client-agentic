@@ -71,7 +71,7 @@ public final class HudText {
 		out = out.replace("{blocks}", String.valueOf(blocks));
 		int sessionKills = IllusionClient.STATS.kills;
 		int sessionDeaths = IllusionClient.STATS.deaths;
-		out = out.replace("{session_playtime}", sessionDuration(IllusionClient.STATS.playtime()));
+		out = out.replace("{session_playtime}", sessionDuration(IllusionClient.STATS.sessionPlaytime()));
 		out = out.replace("{session_kills}", String.valueOf(sessionKills));
 		out = out.replace("{session_deaths}", String.valueOf(sessionDeaths));
 		out = out.replace("{session_total}", String.valueOf(sessionKills + sessionDeaths));

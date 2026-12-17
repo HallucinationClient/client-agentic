@@ -7,6 +7,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.living.player.ClientPlayerEntity;
 import net.minecraft.client.render.entity.ItemRenderer;
 import net.minecraft.client.render.model.PlayerModelPart;
+import net.minecraft.client.gui.screen.game.inventory.SurvivalInventoryScreen;
 import net.minecraft.client.render.platform.GlStateManager;
 import net.minecraft.client.render.platform.Lighting;
 import net.minecraft.entity.living.player.PlayerEntity;
@@ -167,6 +168,7 @@ public final class JsonHudElement implements HudElement {
 			case "bar" -> new BarPart(json);
 			case "rect" -> new RectPart(json);
 			case "head" -> new HeadPart(json);
+			case "model" -> new ModelPart(json);
 			case "items" -> new ItemsPart(json);
 			case "tabgui" -> new TabGuiPart(json);
 			default -> null;
@@ -456,6 +458,44 @@ public final class JsonHudElement implements HudElement {
 			if (hat && player.isModelPartVisible(PlayerModelPart.HAT)) {
 				CANVAS.roundedTexture(skin, left, top, headSize, radius, 40 / SKIN_SIZE, 8 / SKIN_SIZE, 48 / SKIN_SIZE, 16 / SKIN_SIZE, tint);
 			}
+		}
+	}
+
+	private static final class ModelPart implements Part {
+		private final String x, y, scale, yaw, pitch, source;
+
+		private ModelPart(JsonObject json) {
+			x = spec(json, "x", "0");
+			y = spec(json, "y", "0");
+			scale = spec(json, "scale", "24");
+			yaw = spec(json, "yaw", "30");
+			pitch = spec(json, "pitch", "0");
+			source = string(json, "source", "target");
+		}
+
+		@Override
+		public float measure(PlayerEntity target, float width, float height) {
+			float left = value(x, 0.0F);
+			return left + Math.max(16.0F, value(scale, 24.0F) * 2.0F);
+		}
+
+		@Override
+		public void render(PlayerEntity target, float width, float height) {
+			PlayerEntity selected = "self".equalsIgnoreCase(source) ? Minecraft.getInstance().player : target;
+			if (!(selected instanceof ClientPlayerEntity player)) return;
+
+			float left = value(x, 0.0F);
+			float top = value(y, 0.0F);
+			float size = value(scale, 24.0F);
+			float modelYaw = value(yaw, 30.0F);
+			float modelPitch = value(pitch, 0.0F);
+			CANVAS.flush();
+			SurvivalInventoryScreen.renderEntity((int) left, (int) top, (int) size, modelYaw, modelPitch, player);
+			GlStateManager.color4f(1.0F, 1.0F, 1.0F, 1.0F);
+		}
+
+		private float value(String expression, float fallback) {
+			return HudValues.number(expression, null, 0.0F, 0.0F, fallback);
 		}
 	}
 

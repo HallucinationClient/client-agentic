@@ -132,6 +132,7 @@ Part types:
 - `bar`: `x`, `y`, `width`, `height`, `value`, `max`, `min`, `color`, `background`, `radius`, `trail`, `trail_color`, `absorption`, `absorption_color`, `margin_right`. `color` may be `health` to shade green to red or `accent` for the ClickGUI accent. `trail` keeps a darker delayed bar, `absorption` overlays the target's absorption.
 - `rect`: `x`, `y`, `width`, `height`, `radius`, `color`.
 - `head`: `x`, `y`, `size`, `radius`, `hat`, `hurt_tint`, `source` (`target` or `self`). Uses the target or your own skin head.
+- `model`: `x`, `y`, `scale`, `yaw`, `pitch`, `source` (`target` or `self`). Renders a full player model using the vanilla inventory entity renderer.
 - `items`: `x`, `y`, `size`, `spacing`. Draws the target's held item and armor in a row.
 - `tabgui`: `x`, `y`, `width`, `row_height`, `background`, `accent`, `gradient`, `auto_close`, `settings`, `text_color`, `active_color`, `selected_color`, `categories`. Builds a keyboard-driven category/module/settings menu from the live module list. Up/Down moves, Right/Enter opens, Left backs out, Enter toggles a module or changes an option. `categories` is an optional list of category names; the default is Client, Combat, Movement, Player and Visual. The `active_color` is used for enabled modules and `selected_color` for the focused row.
 
