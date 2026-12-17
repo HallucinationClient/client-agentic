@@ -3,6 +3,7 @@ package org.codeberg.illusionclient.feature.module.api;
 import org.codeberg.illusionclient.IllusionClient;
 import org.codeberg.illusionclient.event.api.Listen;
 import org.codeberg.illusionclient.event.player.PlayerTickEvent;
+import org.codeberg.illusionclient.feature.config.api.Advanced;
 import org.codeberg.illusionclient.feature.config.api.Check;
 import org.codeberg.illusionclient.feature.config.api.Combo;
 import org.codeberg.illusionclient.feature.config.api.Requires;
@@ -38,52 +39,61 @@ public final class Clicker {
 	@Requires(value = "clickPattern", is = {"Jitter", "Butterfly"})
 	@Requires("randomize")
 	@Slider(value = "Timing variance", min = 0.0F, max = 2.0F)
+	@Advanced
 	public float timingVariance = 1.0F;
 
 	@Description("How much the CPS wanders up and down over time. 1 is the default.")
 	@Requires(value = "clickPattern", is = {"Jitter", "Butterfly"})
 	@Requires("randomize")
 	@Slider(value = "CPS drift", min = 0.0F, max = 2.0F)
+	@Advanced
 	public float cpsDrift = 1.0F;
 
 	@Description("How much the time each click is held varies. 1 is the default.")
 	@Requires(value = "clickPattern", is = {"Jitter", "Butterfly"})
 	@Requires("randomize")
 	@Slider(value = "Hold variance", min = 0.0F, max = 2.0F)
+	@Advanced
 	public float holdVariance = 1.0F;
 
 	@Description("How much the gap between the two Butterfly clicks varies. 1 is the default.")
 	@Requires(value = "clickPattern", is = "Butterfly")
 	@Requires("randomize")
 	@Slider(value = "Gap variance", min = 0.0F, max = 2.0F)
+	@Advanced
 	public float gapVariance = 1.0F;
 
 	@Description("How often Butterfly clicks once instead of twice. 1 is the default.")
 	@Requires(value = "clickPattern", is = "Butterfly")
 	@Requires("randomize")
 	@Slider(value = "Single clicks", min = 0.0F, max = 3.0F)
+	@Advanced
 	public float singleClicks = 1.0F;
 
 	@Description("How long clicking takes to reach full speed. 1 is the default, 0 starts at full speed.")
 	@Requires(value = "clickPattern", is = {"Jitter", "Butterfly"})
 	@Slider(value = "Ramp up", min = 0.0F, max = 3.0F)
+	@Advanced
 	public float rampUp = 1.0F;
 
 	@Description("Sometimes slows down briefly, like a tired hand.")
 	@Requires(value = "clickPattern", is = {"Jitter", "Butterfly"})
 	@Check("Simulate exhaust")
+	@Advanced
 	public boolean simulateExhaust = true;
 
 	@Description("How often slowdowns happen. 1 is the default.")
 	@Requires(value = "clickPattern", is = {"Jitter", "Butterfly"})
 	@Requires("simulateExhaust")
 	@Slider(value = "Drop frequency", min = 0.0F, max = 3.0F)
+	@Advanced
 	public float dropFrequency = 1.0F;
 
 	@Description("How long each slowdown lasts. 1 is the default.")
 	@Requires(value = "clickPattern", is = {"Jitter", "Butterfly"})
 	@Requires("simulateExhaust")
 	@Slider(value = "Drop length", min = 0.0F, max = 3.0F)
+	@Advanced
 	public float dropLength = 1.0F;
 
 	private ClickProfile loaded;

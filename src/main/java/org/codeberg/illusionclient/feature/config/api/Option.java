@@ -20,6 +20,7 @@ public final class Option {
 	public final String key;
 	public final Annotation info;
 	public final Description description;
+	public final boolean advanced;
 	private final Module module;
 	private final Object owner;
 	private final Field field;
@@ -39,6 +40,7 @@ public final class Option {
 		this.key = owner instanceof Mode<?> mode ? mode.name + "." + field.getName() : field.getName();
 		this.info = info;
 		this.description = owner instanceof Modes modes ? modes.description() : field.getAnnotation(Description.class);
+		this.advanced = field.getAnnotation(Advanced.class) != null;
 		this.module = module;
 		this.owner = owner;
 		this.field = field;
