@@ -15,9 +15,25 @@ public final class GameFilter {
 	@Check("Use game filter")
 	public boolean enabled = false;
 
-	@Description("Which game state should stop this module from running.")
-	@Combo(value = "Mode", options = {"Disable in lobby", "Disable in game", "Disable outside game", "Disable in selected games", "Only in selected games", "Disable outside selected games"})
-	public String mode = "Disable in selected games";
+	@Description("Stops this module while you are in a lobby or outside a game.")
+	@Check("Disable in lobby")
+	public boolean disableInLobby = false;
+
+	@Description("Stops this module while you are actually playing.")
+	@Check("Disable in game")
+	public boolean disableInGame = false;
+
+	@Description("Stops this module in the selected games while you are playing.")
+	@Check("Disable in selected games")
+	public boolean disableInSelectedGames = false;
+
+	@Description("Only runs this module in the selected games while you are playing.")
+	@Check("Only in selected games")
+	public boolean onlyInSelectedGames = false;
+
+	@Description("Stops this module in other games while you are playing.")
+	@Check("Disable in other games")
+	public boolean disableInOtherGames = false;
 
 	@Description("Games used by the selected-games modes.")
 	@MultiSelect(value = "Games", source = "gameNames")
@@ -39,14 +55,10 @@ public final class GameFilter {
 		if (!enabled) return true;
 		boolean selected = games.contains(game);
 		if (game.isEmpty() && unknownGame.equals("Block")) return false;
-
-		return switch (mode) {
-			case "Disable in lobby" -> playing;
-			case "Disable in game" -> !playing;
-			case "Disable outside game" -> playing;
-			case "Only in selected games" -> playing && selected;
-			case "Disable outside selected games" -> selected;
-			default -> !selected;
-		};
+		if (disableInLobby && !playing) return false;
+		if (disableInGame && playing) return false;
+		if (onlyInSelectedGames && (!playing || !selected)) return false;
+		if (playing && disableInSelectedGames && selected) return false;
+		return !(playing && disableInOtherGames && !selected);
 	}
 }
