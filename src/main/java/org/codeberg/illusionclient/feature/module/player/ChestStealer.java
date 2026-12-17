@@ -80,6 +80,10 @@ public class ChestStealer extends Module {
 	@Check("Real chests only")
 	public boolean realChestsOnly = true;
 
+	@Description("Hides the chest screen while taking items.")
+	@Check("Hide inventory")
+	public boolean hideInventory = false;
+
 	@Description("Watches you loot chests without helping, then sets the options to match and saves them as a new profile.")
 	@Check("Record")
 	public boolean record = false;

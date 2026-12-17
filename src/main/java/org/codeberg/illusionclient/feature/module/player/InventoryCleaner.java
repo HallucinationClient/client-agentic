@@ -84,6 +84,10 @@ public class InventoryCleaner extends Module {
 	@Check("Stop while moving")
 	public boolean stopWhileMoving = false;
 
+	@Description("Hides the inventory screen while cleaning.")
+	@Check("Hide inventory")
+	public boolean hideInventory = false;
+
 	@Section("Items")
 	@Description("Drops junk, worse gear and stacks over the limits below.")
 	@Check("Drop")
