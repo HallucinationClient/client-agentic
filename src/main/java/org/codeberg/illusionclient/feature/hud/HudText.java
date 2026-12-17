@@ -69,6 +69,13 @@ public final class HudText {
 		out = out.replace("{sneaking}", String.valueOf(sneaking));
 		out = out.replace("{sprinting}", String.valueOf(sprinting));
 		out = out.replace("{blocks}", String.valueOf(blocks));
+		int sessionKills = IllusionClient.STATS.kills;
+		int sessionDeaths = IllusionClient.STATS.deaths;
+		out = out.replace("{session_playtime}", sessionDuration(IllusionClient.STATS.playtime()));
+		out = out.replace("{session_kills}", String.valueOf(sessionKills));
+		out = out.replace("{session_deaths}", String.valueOf(sessionDeaths));
+		out = out.replace("{session_total}", String.valueOf(sessionKills + sessionDeaths));
+		out = out.replace("{session_kdr}", format(sessionDeaths == 0 ? sessionKills : sessionKills / (double) sessionDeaths, 2));
 		out = out.replace("{playtime}", duration(IllusionClient.STATS.playtime()));
 		out = out.replace("{clicks}", String.valueOf(IllusionClient.STATS.autoClicks));
 		out = out.replace("{modules}", String.valueOf(modules));
@@ -78,6 +85,17 @@ public final class HudText {
 
 	private static String format(double value, int places) {
 		return String.format(Locale.ROOT, "%." + places + "f", value);
+	}
+
+	private static String sessionDuration(long millis) {
+		long seconds = millis / 1000L % 60L;
+		long minutes = millis / 60000L;
+		long hours = millis / 3600000L;
+		long days = millis / 86400000L;
+		if (days >= 1L) return String.format(Locale.ROOT, "%dd %dh %dm", days, hours % 24L, minutes % 60L);
+		if (hours % 24L > 0L) return String.format(Locale.ROOT, "%dh %dm %ds", hours % 24L, minutes % 60L, seconds);
+		if (minutes % 60L > 0L) return String.format(Locale.ROOT, "%dm %ds", minutes % 60L, seconds);
+		return String.format(Locale.ROOT, "%ds", seconds);
 	}
 
 	private static String duration(long millis) {

@@ -3,16 +3,18 @@
   "name": "OpenAdjust Session Information",
   "width": "auto",
   "min_width": 93,
-  "height": 32,
+  "height": 31.5,
   "default_x": 0.01,
   "default_y": 0.68,
+  "background": { "color": "#8C131313", "radius": 0, "outline": "#8C1B1B1B", "outline_width": 0.5 },
   "parts": [
-    {
-      "type": "sessioninfo",
-      "x": 0,
-      "y": 0,
-      "min_width": 93,
-      "accent": "accent"
-    }
+    { "type": "rect", "x": 0, "y": 0, "width": "width", "height": 9, "radius": 0, "color": "#8C131313" },
+    { "type": "rect", "x": 0, "y": 9, "width": "width", "height": 0.5, "radius": 0, "color": "#8C1B1B1B" },
+    { "type": "text", "text": "Session Information", "x": "width / 2", "y": 4, "size": 7.5, "weight": "medium", "color": "#FFF0F0DE", "align": "center" },
+    { "type": "head", "x": 4, "y": 12.5, "size": 16, "radius": 0, "hat": true, "source": "self" },
+    { "type": "text", "text": "{name}", "x": 23.5, "y": 13.5, "size": 9.5, "weight": "semibold", "color": "#FFD7DBD5", "margin_right": 12 },
+    { "type": "text", "text": "{session_playtime}", "x": 22.5, "y": 24.5, "size": 7.5, "weight": "medium", "color": "#FFD7DBD5" },
+    { "type": "text", "text": "{session_kdr} KDR", "x": "width - 3", "y": 24.5, "size": 7.5, "weight": "medium", "align": "right", "color": "#FFE6E1DC" },
+    { "type": "bar", "x": 22.5, "y": 20, "width": "width - 25.5", "height": 1, "value": "{session_kills}", "max": "{session_total}", "color": "accent", "background": "#8CA2A2A2", "radius": 0 }
   ]
 }
