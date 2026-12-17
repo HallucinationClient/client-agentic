@@ -17,6 +17,7 @@ import org.codeberg.illusionclient.feature.module.api.Module;
 import org.codeberg.illusionclient.feature.module.api.ModuleInfo;
 import org.codeberg.illusionclient.feature.module.api.ObsHidden;
 import org.codeberg.illusionclient.feature.module.client.AntiBot;
+import org.codeberg.illusionclient.feature.module.client.Tags;
 import org.codeberg.illusionclient.feature.module.client.Teams;
 import org.lwjgl.opengl.GL11;
 
@@ -27,6 +28,7 @@ import java.awt.*;
 @ModuleInfo(name = "Chams", category = Category.VISUAL)
 public class Chams extends Module {
 	private static boolean rendering;
+	private static Entity current;
 
 	@Description("Draws players in a flat color instead of their skin.")
 	@Check("Colored")
@@ -36,6 +38,15 @@ public class Chams extends Module {
 	@Requires("colored")
 	@ColorPicker(value = "Color", alpha = true)
 	public Color color = new Color(0x74C3FF);
+
+	@Description("Draws friends in their own color, even when Colored is off.")
+	@Check("Friends")
+	public boolean friends = false;
+
+	@Description("The color friends are drawn in.")
+	@Requires("friends")
+	@ColorPicker(value = "Friend color", alpha = true)
+	public Color friendColor = new Color(0x55FF55);
 
 	@Description("Draws players at full brightness, ignoring world light and shading.")
 	@Check("Bright")
@@ -59,8 +70,9 @@ public class Chams extends Module {
 		return rendering;
 	}
 
-	public static void begin() {
+	public static void begin(Entity entity) {
 		rendering = true;
+		current = entity;
 		GL11.glDepthRange(0.0D, 0.01D);
 		if (IllusionClient.MODULES.get(Chams.class).bright) fullBright();
 	}
@@ -69,6 +81,7 @@ public class Chams extends Module {
 		if (IllusionClient.MODULES.get(Chams.class).bright) restoreLight(entity.getLightLevel(tickDelta));
 		GL11.glDepthRange(0.0D, 1.0D);
 		rendering = false;
+		current = null;
 	}
 
 	public static void beginHand() {
@@ -84,11 +97,17 @@ public class Chams extends Module {
 	}
 
 	public static boolean colorsModel() {
-		return rendering && IllusionClient.MODULES.get(Chams.class).colored;
+		Chams chams = IllusionClient.MODULES.get(Chams.class);
+		return rendering && (chams.colored || chams.friends && current instanceof PlayerEntity player && Tags.has(player, Tags.FRIEND));
+	}
+
+	private static Color activeColor() {
+		Chams chams = IllusionClient.MODULES.get(Chams.class);
+		return chams.friends && current instanceof PlayerEntity player && Tags.has(player, Tags.FRIEND) ? chams.friendColor : chams.color;
 	}
 
 	public static void beginColor() {
-		Color color = IllusionClient.MODULES.get(Chams.class).color;
+		Color color = activeColor();
 		GlStateManager.disableTexture();
 		if (color.getAlpha() < 255) {
 			GlStateManager.enableBlend();
@@ -99,7 +118,7 @@ public class Chams extends Module {
 
 	public static void endColor() {
 		GlStateManager.color4f(1.0F, 1.0F, 1.0F, 1.0F);
-		if (IllusionClient.MODULES.get(Chams.class).color.getAlpha() < 255) GlStateManager.disableBlend();
+		if (activeColor().getAlpha() < 255) GlStateManager.disableBlend();
 		GlStateManager.enableTexture();
 	}
 

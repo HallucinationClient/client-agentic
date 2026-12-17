@@ -26,6 +26,8 @@ import org.codeberg.illusionclient.feature.module.api.ObsHidden;
 import org.codeberg.illusionclient.util.render.EspRenderer;
 
 import java.awt.*;
+import java.util.IdentityHashMap;
+import java.util.Map;
 
 import static org.codeberg.illusionclient.feature.ui.Ui.CANVAS;
 import static org.codeberg.illusionclient.feature.ui.Ui.LABEL;
@@ -36,8 +38,10 @@ import static org.codeberg.illusionclient.feature.ui.Ui.LABEL;
 public class ItemEsp extends Module {
 	private static final double RADIUS = 0.2D;
 	private static final double HEIGHT = 0.45D;
+	private static final double CLUSTER_DISTANCE = 2.0D;
 
 	private final EspRenderer<ItemEntity> renderer = new EspRenderer<>();
+	private final Map<ItemEntity, Integer> totals = new IdentityHashMap<>();
 
 	@Description("Draws the faces of the 3D box.")
 	@Requires(value = "mode", is = "3D")
@@ -133,16 +137,19 @@ public class ItemEsp extends Module {
 	@Override
 	public void onDisable() {
 		renderer.clear();
+		totals.clear();
 	}
 
 	@Listen
 	public void onWorldLoad(WorldLoadEvent event) {
 		renderer.clear();
+		totals.clear();
 	}
 
 	@Listen
 	public void onRender3D(Render3DEvent event) {
 		renderer.clear();
+		totals.clear();
 
 		Minecraft minecraft = Minecraft.getInstance();
 		if (minecraft.world == null || minecraft.player == null) return;
@@ -158,18 +165,33 @@ public class ItemEsp extends Module {
 			int color = color(item.getItem().getItem());
 			if (color == 0) continue;
 
+			int total = total(minecraft, item);
+			totals.put(item, total);
 			double x = item.prevX + (item.x - item.prevX) * tickDelta;
 			double y = item.prevY + (item.y - item.prevY) * tickDelta;
 			double z = item.prevZ + (item.z - item.prevZ) * tickDelta;
 			Box box = new Box(x - RADIUS, y, z - RADIUS, x + RADIUS, y + HEIGHT, z + RADIUS);
 
-			if (flat || showCount && item.getItem().size > 1) renderer.add(item, box);
+			if (flat || showCount && total > 1) renderer.add(item, box);
 			if (!flat) {
 				if (faces) renderer.box3D(box, color);
 				if (outline) renderer.outline3D(box, color, outlineWidth);
 			}
 		}
 		renderer.end3D();
+	}
+
+	private int total(Minecraft minecraft, ItemEntity item) {
+		Item type = item.getItem().getItem();
+		double max = CLUSTER_DISTANCE * CLUSTER_DISTANCE;
+		int total = 0;
+		for (Entity entity : minecraft.world.entities) {
+			if (!(entity instanceof ItemEntity other) || other.getItem() == null) continue;
+			if (other.getItem().getItem() != type) continue;
+			if (other.squaredDistanceTo(item) > max) continue;
+			total += Math.max(1, other.getItem().size);
+		}
+		return total;
 	}
 
 	@Listen
@@ -180,7 +202,8 @@ public class ItemEsp extends Module {
 		renderer.render2D(event, (item, left, top, right, bottom) -> {
 			ItemStack stack = item.getItem();
 			if (flat) EspRenderer.box(left, top, right, bottom, color(stack.getItem()));
-			if (showCount && stack.size > 1) count(String.valueOf(stack.size), (left + right) / 2.0F / scale, top / (float) scale, scale);
+			int total = totals.getOrDefault(item, Math.max(1, stack.size));
+			if (showCount && total > 1) count(String.valueOf(total), (left + right) / 2.0F / scale, top / (float) scale, scale);
 		});
 	}
 

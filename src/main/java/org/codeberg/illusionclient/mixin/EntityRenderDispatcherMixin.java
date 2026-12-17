@@ -21,7 +21,7 @@ public abstract class EntityRenderDispatcherMixin {
 			original.call(renderer, entity, x, y, z, yaw, tickDelta);
 			return;
 		}
-		Chams.begin();
+		Chams.begin(entity);
 		try {
 			original.call(renderer, entity, x, y, z, yaw, tickDelta);
 		} finally {
