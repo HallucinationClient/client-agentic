@@ -13,6 +13,13 @@ public interface HudElement {
 
 	void render(HudElementState state, float x, float y);
 
+	default boolean onKey(int key) {
+		return false;
+	}
+
+	default void onTick() {
+	}
+
 	default void load(JsonObject json) {
 	}
 

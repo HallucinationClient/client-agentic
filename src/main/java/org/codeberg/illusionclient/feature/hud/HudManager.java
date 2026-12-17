@@ -15,6 +15,8 @@ import org.codeberg.illusionclient.IllusionClient;
 import org.codeberg.illusionclient.api.HudElement;
 import org.codeberg.illusionclient.api.HudElementState;
 import org.codeberg.illusionclient.event.api.Listen;
+import org.codeberg.illusionclient.event.input.KeyPressEvent;
+import org.codeberg.illusionclient.event.player.PlayerTickEvent;
 import org.codeberg.illusionclient.event.render.Render2DEvent;
 import org.codeberg.illusionclient.feature.module.api.Module;
 import org.codeberg.illusionclient.feature.module.visual.ModOverlay;
@@ -30,7 +32,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.DoubleSupplier;
 
 import static org.codeberg.illusionclient.feature.ui.Ui.CANVAS;
@@ -60,6 +64,10 @@ public final class HudManager {
 	}
 
 	public void reloadJson() {
+		Map<String, HudElementState> previous = new HashMap<>();
+		for (JsonHudElement element : jsonElements) {
+			previous.put(element.id(), state(element));
+		}
 		for (JsonHudElement element : jsonElements) {
 			elements.remove(element);
 			states.remove(element);
@@ -72,8 +80,14 @@ public final class HudManager {
 			if (elements.size() == before) continue;
 
 			jsonElements.add(element);
-			if (!layout.has(element.id())) {
-				HudElementState state = state(element);
+			HudElementState state = state(element);
+			HudElementState old = previous.get(element.id());
+			if (old != null) {
+				state.x = old.x;
+				state.y = old.y;
+				state.scale = old.scale;
+				state.enabled = old.enabled;
+			} else if (!layout.has(element.id())) {
 				state.x = 0.02F;
 				state.y = 0.06F + jsonElements.size() * 0.05F;
 			}
@@ -145,6 +159,23 @@ public final class HudManager {
 		HiddenLayer.end();
 	}
 
+	@Listen(priority = 1)
+	public void onKey(KeyPressEvent event) {
+		if (!event.down() || Minecraft.getInstance().screen != null || HudEditor.editing()) return;
+		for (HudElement element : elements) {
+			HudElementState state = state(element);
+			if (state.enabled && element.onKey(event.key())) return;
+		}
+	}
+
+	@Listen
+	public void onPlayerTick(PlayerTickEvent event) {
+		if (Minecraft.getInstance().options.hideGui) return;
+		for (HudElement element : elements) {
+			if (state(element).enabled) element.onTick();
+		}
+	}
+
 	private void load() {
 		if (!Files.exists(file)) return;
 		try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
@@ -177,6 +208,7 @@ public final class HudManager {
 				GSON.toJson(root, writer);
 			}
 			Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
+			layout = root;
 		} catch (IOException e) {
 			IllusionClient.LOGGER.error("Failed to save {}", file, e);
 		}

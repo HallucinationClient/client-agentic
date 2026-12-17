@@ -14,6 +14,12 @@ import net.minecraft.item.ItemStack;
 import org.codeberg.illusionclient.IllusionClient;
 import org.codeberg.illusionclient.api.HudElement;
 import org.codeberg.illusionclient.api.HudElementState;
+import org.codeberg.illusionclient.feature.config.api.Check;
+import org.codeberg.illusionclient.feature.config.api.Combo;
+import org.codeberg.illusionclient.feature.config.api.Option;
+import org.codeberg.illusionclient.feature.config.api.Slider;
+import org.codeberg.illusionclient.feature.module.api.Category;
+import org.codeberg.illusionclient.feature.module.api.Module;
 import org.codeberg.illusionclient.feature.module.client.ClickGuiModule;
 import org.codeberg.illusionclient.ui.Font;
 import org.codeberg.illusionclient.ui.TextStyle;
@@ -30,6 +36,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import org.lwjgl.input.Keyboard;
 
 import static org.codeberg.illusionclient.feature.ui.Ui.CANVAS;
 
@@ -149,6 +156,7 @@ public final class JsonHudElement implements HudElement {
 			case "rect" -> new RectPart(json);
 			case "head" -> new HeadPart(json);
 			case "items" -> new ItemsPart(json);
+			case "tabgui" -> new TabGuiPart(json);
 			default -> null;
 		};
 	}
@@ -202,10 +210,30 @@ public final class JsonHudElement implements HudElement {
 		GlStateManager.popMatrix();
 	}
 
+	@Override
+	public boolean onKey(int key) {
+		for (Part part : parts) {
+			if (part.onKey(key)) return true;
+		}
+		return false;
+	}
+
+	@Override
+	public void onTick() {
+		for (Part part : parts) part.onTick();
+	}
+
 	private interface Part {
 		float measure(PlayerEntity target, float width, float height);
 
 		void render(PlayerEntity target, float width, float height);
+
+		default boolean onKey(int key) {
+			return false;
+		}
+
+		default void onTick() {
+		}
 	}
 
 	private static final class TextPart implements Part {
@@ -458,6 +486,243 @@ public final class JsonHudElement implements HudElement {
 			}
 			Lighting.turnOff();
 			GlStateManager.disableRescaleNormal();
+		}
+	}
+
+	private static final class TabGuiPart implements Part {
+		private static final float GAP = 2.0F;
+		private static final TextStyle STYLE = new TextStyle(7.5F, Font.Weight.MEDIUM);
+
+		private final String x, y, width, rowHeight, background, accent, textColor, activeColor, selectedColor;
+		private final boolean gradient, autoClose, settings;
+		private final List<Category> categories = new ArrayList<>();
+		private final int[] selected = new int[3];
+		private int depth;
+		private int idleTicks;
+
+		private TabGuiPart(JsonObject json) {
+			x = spec(json, "x", "0");
+			y = spec(json, "y", "0");
+			width = spec(json, "width", "49");
+			rowHeight = spec(json, "row_height", "8");
+			background = spec(json, "background", "#FF131313");
+			accent = spec(json, "accent", "accent");
+			textColor = spec(json, "text_color", "#FF787878");
+			activeColor = spec(json, "active_color", "#FFFFFFFF");
+			selectedColor = spec(json, "selected_color", "#FFFFFFFF");
+			gradient = bool(json, "gradient", true);
+			autoClose = bool(json, "auto_close", true);
+			settings = bool(json, "settings", true);
+
+			JsonElement list = json.get("categories");
+			if (list != null && list.isJsonArray()) {
+				for (JsonElement entry : list.getAsJsonArray()) {
+					try {
+						categories.add(Category.valueOf(entry.getAsString().toUpperCase(Locale.ROOT)));
+					} catch (IllegalArgumentException ignored) {
+					}
+				}
+			}
+			if (categories.isEmpty()) {
+				categories.add(Category.CLIENT);
+				categories.add(Category.COMBAT);
+				categories.add(Category.MOVEMENT);
+				categories.add(Category.PLAYER);
+				categories.add(Category.VISUAL);
+			}
+		}
+
+		@Override
+		public float measure(PlayerEntity target, float width, float height) {
+			float left = value(x, 0.0F);
+			float total = left;
+			List<String> labels = categoryLabels();
+			total += columnWidth(labels) + GAP;
+			if (depth >= 1) {
+				List<String> modules = moduleLabels();
+				if (!modules.isEmpty()) total += columnWidth(modules) + GAP;
+			}
+			if (depth >= 2) {
+				List<String> options = optionLabels();
+				if (!options.isEmpty()) total += columnWidth(options) + GAP;
+			}
+			return total;
+		}
+
+		@Override
+		public void render(PlayerEntity target, float width, float height) {
+			float left = value(x, 0.0F);
+			float top = value(y, 0.0F);
+			List<String> categoryLabels = categoryLabels();
+			drawColumn(left, top, categoryLabels, selected[0], null);
+			float cursor = left + columnWidth(categoryLabels) + GAP;
+
+			if (depth >= 1 && !categoryLabels.isEmpty()) {
+				List<String> moduleLabels = moduleLabels();
+				if (!moduleLabels.isEmpty()) {
+					List<Module> modules = currentModules();
+					boolean[] active = new boolean[modules.size()];
+					for (int i = 0; i < modules.size(); i++) active[i] = modules.get(i).isEnabled();
+					drawColumn(cursor, top, moduleLabels, selected[1], active);
+					cursor += columnWidth(moduleLabels) + GAP;
+
+					if (depth >= 2 && settings) {
+						List<String> optionLabels = optionLabels();
+						if (!optionLabels.isEmpty()) drawColumn(cursor, top, optionLabels, selected[2], null);
+					}
+				}
+			}
+		}
+
+		private void drawColumn(float left, float top, List<String> labels, int selectedIndex, boolean[] active) {
+			if (labels.isEmpty()) return;
+
+			float rowHeightValue = value(rowHeight, 8.0F);
+			float columnWidth = columnWidth(labels);
+			float height = labels.size() * rowHeightValue;
+			int backgroundValue = color(background, 0xFF131313);
+			CANVAS.rect(left, top, columnWidth, height, backgroundValue);
+
+			if (selectedIndex >= 0 && selectedIndex < labels.size()) {
+				float rowY = top + selectedIndex * rowHeightValue;
+				int accentValue = color(accent, 0xFF29E38F);
+				if (gradient) CANVAS.gradient(left, rowY, columnWidth, rowHeightValue, accentValue, dim(accentValue, 0.65F), accentValue, dim(accentValue, 0.65F));
+				else CANVAS.rect(left, rowY, columnWidth, rowHeightValue, accentValue);
+			}
+
+			Font font = ClickGuiModule.font("Inter");
+			for (int i = 0; i < labels.size(); i++) {
+				int rowColor = i == selectedIndex ? color(selectedColor, 0xFFFFFFFF) : active != null && active[i] ? color(activeColor, 0xFFFFFFFF) : color(textColor, 0xFF787878);
+				CANVAS.text(labels.get(i), left + 2.0F, CANVAS.textY(top + i * rowHeightValue, rowHeightValue, STYLE), rowColor, STYLE, font);
+			}
+		}
+
+		private float columnWidth(List<String> labels) {
+			float minWidth = value(width, 49.0F);
+			Font font = ClickGuiModule.font("Inter");
+			for (String label : labels) minWidth = Math.max(minWidth, CANVAS.width(label, STYLE, font) + 4.0F);
+			return minWidth;
+		}
+
+		private float value(String expression, float fallback) {
+			return HudValues.number(expression, null, 0.0F, 0.0F, fallback);
+		}
+
+		private List<String> categoryLabels() {
+			List<String> labels = new ArrayList<>();
+			for (Category category : categories) labels.add(category.title());
+			return labels;
+		}
+
+		private List<Module> currentModules() {
+			if (categories.isEmpty()) return List.of();
+			int index = Math.clamp(selected[0], 0, categories.size() - 1);
+			Category category = categories.get(index);
+			return IllusionClient.MODULES.modules.stream().filter(module -> module.category == category && !module.hudOnly).toList();
+		}
+
+		private List<String> moduleLabels() {
+			List<String> labels = new ArrayList<>();
+			for (Module module : currentModules()) labels.add(module.label());
+			return labels;
+		}
+
+		private List<Option> currentOptions() {
+			List<Module> modules = currentModules();
+			if (modules.isEmpty()) return List.of();
+			int index = Math.clamp(selected[1], 0, modules.size() - 1);
+			return modules.get(index).options().stream().filter(Option::visible).toList();
+		}
+
+		private List<String> optionLabels() {
+			List<String> labels = new ArrayList<>();
+			for (Option option : currentOptions()) labels.add(option.name);
+			return labels;
+		}
+
+		@Override
+		public boolean onKey(int key) {
+			if (key == Keyboard.KEY_ESCAPE) {
+				if (depth == 0) return false;
+				depth = 0;
+				idleTicks = 0;
+				return true;
+			}
+			if (key == Keyboard.KEY_UP || key == Keyboard.KEY_DOWN) {
+				List<?> items = itemsAt(depth);
+				if (items.isEmpty()) return false;
+				int delta = key == Keyboard.KEY_UP ? -1 : 1;
+				selected[depth] = (Math.clamp(selected[depth], 0, items.size() - 1) + delta + items.size()) % items.size();
+				if (depth == 0) selected[1] = 0;
+				idleTicks = 0;
+				return true;
+			}
+			if (key == Keyboard.KEY_RIGHT) {
+				if (depth == 0 && !currentModules().isEmpty()) depth = 1;
+				else if (depth == 1 && settings && !currentOptions().isEmpty()) depth = 2;
+				else return false;
+				idleTicks = 0;
+				return true;
+			}
+			if (key == Keyboard.KEY_LEFT) {
+				if (depth == 0) return false;
+				depth--;
+				idleTicks = 0;
+				return true;
+			}
+			if (key == Keyboard.KEY_RETURN) {
+				if (depth == 0) {
+					if (currentModules().isEmpty()) return false;
+					depth = 1;
+				} else if (depth == 1) {
+					List<Module> modules = currentModules();
+					if (modules.isEmpty()) return false;
+					modules.get(Math.clamp(selected[1], 0, modules.size() - 1)).toggle();
+				} else {
+					List<Option> options = currentOptions();
+					if (options.isEmpty()) return false;
+					activate(options.get(Math.clamp(selected[2], 0, options.size() - 1)));
+				}
+				idleTicks = 0;
+				return true;
+			}
+			return false;
+		}
+
+		private List<?> itemsAt(int level) {
+			if (level == 0) return categories;
+			if (level == 1) return currentModules();
+			return currentOptions();
+		}
+
+		private void activate(Option option) {
+			if (option.info instanceof Check) {
+				option.set(!option.getBoolean());
+			} else if (option.info instanceof Combo) {
+				String[] choices = option.choices();
+				if (choices.length == 0) return;
+				String current = option.get();
+				int index = 0;
+				for (int i = 0; i < choices.length; i++) if (choices[i].equals(current)) index = i;
+				option.set(choices[(index + 1) % choices.length]);
+			} else if (option.info instanceof Slider slider) {
+				float next = option.getFloat() + slider.step();
+				if (next > slider.max()) next = slider.min();
+				option.set(next);
+			}
+		}
+
+		@Override
+		public void onTick() {
+			if (!autoClose || depth == 0) return;
+			boolean moving = Keyboard.isKeyDown(Keyboard.KEY_W) || Keyboard.isKeyDown(Keyboard.KEY_A)
+				|| Keyboard.isKeyDown(Keyboard.KEY_S) || Keyboard.isKeyDown(Keyboard.KEY_D) || Keyboard.isKeyDown(Keyboard.KEY_SPACE);
+			if (moving) idleTicks++;
+			else idleTicks = Math.max(0, idleTicks - 3);
+			if (idleTicks > 200) {
+				depth = 0;
+				idleTicks = 0;
+			}
 		}
 	}
 

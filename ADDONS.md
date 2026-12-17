@@ -132,9 +132,10 @@ Part types:
 - `rect`: `x`, `y`, `width`, `height`, `radius`, `color`.
 - `head`: `x`, `y`, `size`, `radius`, `hat`, `hurt_tint`. Uses the target's skin head.
 - `items`: `x`, `y`, `size`, `spacing`. Draws the target's held item and armor in a row.
+- `tabgui`: `x`, `y`, `width`, `row_height`, `background`, `accent`, `gradient`, `auto_close`, `settings`, `text_color`, `active_color`, `selected_color`, `categories`. Builds a keyboard-driven category/module/settings menu from the live module list. Up/Down moves, Right/Enter opens, Left backs out, Enter toggles a module or changes an option. `categories` is an optional list of category names; the default is Client, Combat, Movement, Player and Visual. The `active_color` is used for enabled modules and `selected_color` for the focused row.
 
 Placeholders in text and bar values: `{target_name}`, `{target_health}`, `{target_max_health}`, `{target_health_percent}`, `{target_absorption}`, `{target_health_change}`, `{target_armor}`, `{target_distance}`, plus the generic ones from text elements: `{fps}`, `{ping}`, `{name}`, `{health}`, `{food}`, `{armor}`, `{x}`, `{y}`, `{z}`, `{playtime}`, `{clicks}`, `{modules}` and `{time}`.
 
-Examples are `examples/target-hud.json` and `examples/openadjust-target-hud.json`. The latter reproduces OpenAdjust's Target HUD: 16 px head with hurt tint, name, held and armor items, health change, a delayed health bar with absorption, and a dark 24 px box with an automatic width.
+Examples are `examples/target-hud.json`, `examples/openadjust-target-hud.json` and `examples/openadjust-tabgui.json`. The OpenAdjust TargetHUD reproduces the 24 px head/name/items/health bar box; the TabGUI reproduces the category/module/settings columns with the dark 49 px panels, 8 px rows and accent selection bar.
 
 
