@@ -40,6 +40,10 @@ public class NoSlow extends Module {
 	@Check("Sprint")
 	public boolean sprint = true;
 
+	@Description("Keeps the sprinting field of view while using an item, so modes that stop and start sprint don't flicker the screen.")
+	@Check("Force visual sprint")
+	public boolean forceVisualSprint = false;
+
 	private boolean wasSprinting;
 
 	public NoSlow() {
@@ -80,6 +84,15 @@ public class NoSlow extends Module {
 		NoSlow module = IllusionClient.MODULES.get(NoSlow.class);
 		return module.isEnabled() && module.mode() instanceof NoSlowAlternating alternating
 			&& alternating.releaseSlowdown && module.useAction() == null;
+	}
+
+	public static float fovModifier(float fov) {
+		NoSlow module = IllusionClient.MODULES.get(NoSlow.class);
+		if (!module.isEnabled() || !module.forceVisualSprint) return fov;
+
+		LocalClientPlayerEntity player = Minecraft.getInstance().player;
+		if (player == null || module.useAction() == null || player.isSprinting()) return fov;
+		return fov * 1.15F;
 	}
 
 	UseAction useAction() {
