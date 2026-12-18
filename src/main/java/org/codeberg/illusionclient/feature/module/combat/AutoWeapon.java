@@ -15,13 +15,14 @@ import org.codeberg.illusionclient.feature.module.api.Category;
 import org.codeberg.illusionclient.feature.module.api.Description;
 import org.codeberg.illusionclient.feature.module.api.Module;
 import org.codeberg.illusionclient.feature.module.api.ModuleInfo;
+import org.codeberg.illusionclient.feature.module.api.Recorder;
 import org.codeberg.illusionclient.feature.module.api.SlotSelector;
 import org.codeberg.illusionclient.feature.module.client.Weapons;
 import org.codeberg.illusionclient.util.CombatUtils;
 
 @ModuleInfo(name = "Auto weapon", category = Category.COMBAT, aliases = {"AutoSword"})
 @Description("Selects your weapon for you when aiming on a player.")
-public class AutoWeapon extends Module {
+public class AutoWeapon extends Module implements Recorder.Target {
 	private final Minecraft minecraft = Minecraft.getInstance();
 	@Description("The amount of time to aim on a player before activating.")
 	@Slider(value = "Activation time", min = 0.0F, max = 250.0F)
@@ -32,7 +33,9 @@ public class AutoWeapon extends Module {
 	public boolean leftMousePressed = true;
 
 	private final SlotSelector slotSelector = new SlotSelector();
+	private final Recorder recorder = new Recorder(this);
 	private int countdown;
+	private int recordSlot = -1;
 
 	public AutoWeapon() {
 		slotSelector.swapBack = false;
@@ -45,6 +48,7 @@ public class AutoWeapon extends Module {
 
 	@Override
 	public void onDisable() {
+		recorder.finish();
 		slotSelector.restore();
 	}
 
@@ -54,6 +58,14 @@ public class AutoWeapon extends Module {
 		if (player == null) return;
       
 		PlayerInventory inventory = player.inventory;
+
+		if (recorder.recording()) {
+			recorder.observe(conditionsMet(player));
+			if (recordSlot != -1 && inventory.selectedSlot != recordSlot) recorder.action();
+			recordSlot = inventory.selectedSlot;
+			return;
+		}
+		recordSlot = inventory.selectedSlot;
 
 		if (!conditionsMet(player)) {
 			countdown = ticks(activationTime);
@@ -79,6 +91,11 @@ public class AutoWeapon extends Module {
 		}
 
 		if (slotToUse != -1) slotSelector.select(slotToUse);
+	}
+
+	@Override
+	public void applyRecording(Recorder recorder) {
+		if (recorder.hasActivations()) activationTime = Math.clamp(recorder.averageActivation(), 0.0F, 250.0F);
 	}
 
   	private boolean hasTarget(LocalClientPlayerEntity player) {
