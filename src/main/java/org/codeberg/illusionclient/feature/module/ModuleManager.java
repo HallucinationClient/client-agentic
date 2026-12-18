@@ -11,6 +11,7 @@ import org.codeberg.illusionclient.feature.module.api.Module;
 import org.codeberg.illusionclient.feature.module.client.AntiBot;
 import org.codeberg.illusionclient.feature.module.client.ClickGuiModule;
 import org.codeberg.illusionclient.feature.module.client.KeybindMenuModule;
+import org.codeberg.illusionclient.feature.module.client.GameDetector;
 import org.codeberg.illusionclient.feature.module.client.ObsProof;
 import org.codeberg.illusionclient.feature.module.client.PingFix;
 import org.codeberg.illusionclient.feature.module.client.Tags;
@@ -106,6 +107,7 @@ public final class ModuleManager {
 			new AntiBot(),
 			new ClickGuiModule(),
 			new KeybindMenuModule(),
+			new GameDetector(),
 			new PingFix(),
 			new Tags(),
 			new Teams(),
