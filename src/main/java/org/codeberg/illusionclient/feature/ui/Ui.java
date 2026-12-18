@@ -15,7 +15,7 @@ public final class Ui {
 	public static final TextStyle BODY = new TextStyle(9.5F, Font.Weight.REGULAR);
 	public static final TextStyle HEADING = new TextStyle(11.5F, Font.Weight.SEMIBOLD);
 	public static final int HUD_BACKGROUND = 0xA0181818;
-	public static final Canvas CANVAS = new Canvas(new MinecraftBackend(), new Theme(() -> gui().color.getRGB(), Palette::dark), () -> gui().font());
+	public static final Canvas CANVAS = new Canvas(new MinecraftBackend(), new Theme(ThemeManager::seed, ThemeManager::palette), () -> gui().font());
 	public static final Tooltip TOOLTIP = new Tooltip(CANVAS, BODY);
 
 	private static ClickGuiModule gui;

@@ -1,0 +1,26 @@
+{
+  "id": "openadjust-tabgui",
+  "name": "OpenAdjust TabGUI",
+  "width": 260,
+  "height": 120,
+  "default_x": 0.01,
+  "default_y": 0.05,
+  "parts": [
+    {
+      "type": "tabgui",
+      "x": 0,
+      "y": 0,
+      "width": 49,
+      "row_height": 8,
+      "background": "#FF131313",
+      "accent": "accent",
+      "gradient": true,
+      "auto_close": true,
+      "settings": true,
+      "text_color": "#FF787878",
+      "active_color": "#FFFFFFFF",
+      "selected_color": "#FFFFFFFF",
+      "categories": ["CLIENT", "COMBAT", "MOVEMENT", "PLAYER", "VISUAL"]
+    }
+  ]
+}

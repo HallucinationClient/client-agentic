@@ -2,6 +2,7 @@ package org.codeberg.illusionclient.feature.module.api;
 
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import org.codeberg.illusionclient.IllusionClient;
+import org.codeberg.illusionclient.feature.config.api.Check;
 import org.codeberg.illusionclient.feature.config.api.Option;
 import org.codeberg.illusionclient.feature.module.client.ClickGuiModule;
 import org.codeberg.illusionclient.feature.module.visual.Notifications;
@@ -13,6 +14,10 @@ import java.util.List;
 public abstract class Module {
 	protected static final float MS_PER_TICK = 50.0F;
 
+	@Description("Shows this module in the Mod overlay list.")
+	@Check("Show in overlay")
+	public boolean showInOverlay = true;
+
 	public final GameFilter gameFilter = new GameFilter();
 	public final String name;
 	public final String key;
@@ -20,6 +25,7 @@ public abstract class Module {
 	public final List<String> aliases;
 	public final boolean bindable;
 	public final boolean toggleable;
+	public final boolean hudOnly;
 	public final Description description;
 	public final ObsHidden obsHidden = getClass().getAnnotation(ObsHidden.class);
 	private final boolean customName;
@@ -51,6 +57,7 @@ public abstract class Module {
 		this.description = getClass().getAnnotation(Description.class);
 		this.bindable = info.bindable();
 		this.toggleable = info.toggleable();
+		this.hudOnly = getClass().isAnnotationPresent(HudOnly.class);
 		this.bind = info.bind();
 	}
 
@@ -79,7 +86,7 @@ public abstract class Module {
 	}
 
 	private List<Option> collect(Object owner, List<Option> out) {
-		for (Class<?> type = owner.getClass(); type != Module.class && type != Object.class; type = type.getSuperclass()) {
+		for (Class<?> type = owner.getClass(); type != Object.class; type = type.getSuperclass()) {
 			for (Field field : type.getDeclaredFields()) {
 				Object part = part(owner, field);
 				if (part != null) {

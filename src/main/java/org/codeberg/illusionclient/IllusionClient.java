@@ -4,6 +4,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.codeberg.illusionclient.event.api.PubSub;
 import org.codeberg.illusionclient.feature.config.ConfigManager;
+import org.codeberg.illusionclient.feature.addon.AddonManager;
+import org.codeberg.illusionclient.feature.hud.HudManager;
 import org.codeberg.illusionclient.feature.module.ModuleManager;
 import org.codeberg.illusionclient.feature.module.client.Tags;
 import org.codeberg.illusionclient.util.bed.BedManager;
@@ -23,6 +25,7 @@ public final class IllusionClient {
 	public static final PubSub BUS = new PubSub(t -> LOGGER.error("Event listener failed", t));
 	public static ModuleManager MODULES;
 	public static ConfigManager CONFIG;
+	public static HudManager HUD;
 	public static InputManager INPUT;
 	public static LagManager LAG;
 	public static InventoryManager INVENTORY;
@@ -40,11 +43,16 @@ public final class IllusionClient {
 		COMBAT = new CombatManager();
 		BEDS = new BedManager();
 		MODULES = new ModuleManager();
+		HUD = new HudManager();
+		AddonManager.load();
 		CONFIG = new ConfigManager();
 
 		CONFIG.load();
 		Tags.sync();
 		BUS.subscribe(STATS);
-		Runtime.getRuntime().addShutdownHook(new Thread(CONFIG::save));
+		Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+			CONFIG.save();
+			HUD.save();
+		}));
 	}
 }

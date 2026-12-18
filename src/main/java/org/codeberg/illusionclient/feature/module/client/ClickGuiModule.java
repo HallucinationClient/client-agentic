@@ -13,6 +13,7 @@ import org.codeberg.illusionclient.feature.ui.Casing;
 import org.codeberg.illusionclient.feature.ui.ClickGui;
 import org.codeberg.illusionclient.feature.ui.FramesGui;
 import org.codeberg.illusionclient.feature.ui.PanelGui;
+import org.codeberg.illusionclient.feature.ui.ThemeManager;
 import org.codeberg.illusionclient.ui.AtlasFont;
 import org.codeberg.illusionclient.ui.Font;
 import org.codeberg.illusionclient.ui.ornithe.MinecraftFont;
@@ -55,6 +56,10 @@ public class ClickGuiModule extends Module {
 	@Description("How setting names are capitalized.")
 	@Combo(value = "Setting case", options = {"Headline", "Sentence", "Lowercase", "Uppercase"})
 	public String settingCase = "Headline";
+
+	@Description("Dark and Light are built in. Any other name is a theme file from config/illusion/themes.")
+	@Combo(value = "Theme", source = "themes")
+	public String theme = "Dark";
 
 	@Description("The accent color of this menu.")
 	@ColorPicker("Color")
@@ -106,6 +111,10 @@ public class ClickGuiModule extends Module {
 	public int scale() {
 		return scale.equals("Game") ? 0 : scale.charAt(0) - '0';
 	}
+
+	public String[] themes() {
+		return ThemeManager.themes();
+  }
 
 	public static boolean novice() {
 		return IllusionClient.MODULES.get(ClickGuiModule.class).noviceMode;

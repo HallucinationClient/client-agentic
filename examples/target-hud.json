@@ -1,0 +1,20 @@
+{
+  "id": "json-target-hud",
+  "name": "JSON Target HUD",
+  "width": 150,
+  "height": 46,
+  "requires": "target",
+  "background": {
+    "color": "#A0181818",
+    "radius": 4,
+    "outline": "#5529E38F",
+    "outline_width": 1
+  },
+  "parts": [
+    { "type": "head", "x": 5, "y": 5, "size": 36, "radius": 4, "hat": true },
+    { "type": "text", "text": "{target_name}", "x": 46, "y": 6, "size": 10, "weight": "medium", "color": "#FFFFFFFF" },
+    { "type": "bar", "x": 46, "y": 23, "width": 99, "height": 4, "value": "{target_health}", "max": "{target_max_health}", "color": "health", "background": "#40000000" },
+    { "type": "bar", "x": 46, "y": 30, "width": 99, "height": 3, "value": "{target_armor}", "max": 20, "color": "#FF74C3FF", "background": "#40000000" },
+    { "type": "text", "text": "{target_health} HP  |  {target_distance}m", "x": 46, "y": 35, "size": 8, "color": "#FFAAAAAA" }
+  ]
+}

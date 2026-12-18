@@ -4,6 +4,7 @@ import org.codeberg.illusionclient.event.api.Listen;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import net.minecraft.client.render.platform.GlStateManager;
 import org.codeberg.illusionclient.IllusionClient;
+import org.codeberg.illusionclient.api.HudElementState;
 import org.codeberg.illusionclient.event.render.Render2DEvent;
 import org.codeberg.illusionclient.feature.config.api.Check;
 import org.codeberg.illusionclient.feature.config.api.ColorPicker;
@@ -14,6 +15,7 @@ import org.codeberg.illusionclient.feature.config.api.Section;
 import org.codeberg.illusionclient.feature.config.api.Slider;
 import org.codeberg.illusionclient.feature.module.api.Category;
 import org.codeberg.illusionclient.feature.module.api.Description;
+import org.codeberg.illusionclient.feature.module.api.HudOnly;
 import org.codeberg.illusionclient.feature.module.api.Module;
 import org.codeberg.illusionclient.feature.module.api.ModuleInfo;
 import org.codeberg.illusionclient.feature.module.profiles.ProfileModule;
@@ -32,6 +34,7 @@ import static org.codeberg.illusionclient.feature.ui.Ui.CANVAS;
 import static org.codeberg.illusionclient.feature.ui.Ui.LABEL;
 import static org.codeberg.illusionclient.feature.ui.Ui.HUD_BACKGROUND;
 
+@HudOnly
 @ModuleInfo(name = "Mod overlay", category = Category.VISUAL, aliases = {"Arraylist"})
 @Description("Lists enabled modules in the corner.")
 @ObsHidden
@@ -39,10 +42,23 @@ public class ModOverlay extends Module {
 	private final List<Row> rows = new ObjectArrayList<>();
 	private Row[] all;
 
+	@Section("General")
+	@Description("Which point of the list stays at the HUD position.")
+	@Combo(value = "Anchor", options = {"Top left", "Top center", "Top right", "Middle left", "Middle center", "Middle right", "Bottom left", "Bottom center", "Bottom right"})
+	public String anchor = "Top left";
+
 	@Section("Text")
 	@Description("The font of the list.")
 	@Combo(value = "Font", options = {"Minecraft", "Inter"})
 	public String font = "Inter";
+
+	@Description("Draws an accent line along the outer edge of the list.")
+	@Check("Accent bar")
+	public boolean accentBar = false;
+
+	@Description("Space between rows.")
+	@Slider(value = "Row gap", min = 0.0F, max = 4.0F, step = 1.0F)
+	public float rowGap = 0.0F;
 
 	@Description("How large the text is.")
 	@Slider(value = "Text size", min = 0.5F, max = 3.0F)
@@ -96,6 +112,52 @@ public class ModOverlay extends Module {
 	@Check("Only bound modules")
 	public boolean onlyBoundModules = false;
 
+	private int hudWidth = 80, hudHeight = 20;
+
+	public float hudWidth() {
+		return hudWidth;
+	}
+
+	public float hudHeight() {
+		return hudHeight;
+	}
+
+	public float anchorOffsetX() {
+		return switch (horizontalAlign()) {
+			case 1 -> -hudWidth / 2.0F;
+			case 2 -> -hudWidth;
+			default -> 0.0F;
+		};
+	}
+
+	public float anchorOffsetY() {
+		return switch (verticalAlign()) {
+			case 1 -> -hudHeight / 2.0F;
+			case 2 -> -hudHeight;
+			default -> 0.0F;
+		};
+	}
+
+	private int horizontalAlign() {
+		if (anchor.endsWith("right")) return 2;
+		if (anchor.endsWith("center")) return 1;
+		return 0;
+	}
+
+	private int verticalAlign() {
+		if (anchor.startsWith("Bottom")) return 2;
+		if (anchor.startsWith("Middle")) return 1;
+		return 0;
+	}
+
+	private float rowX(float width) {
+		return switch (horizontalAlign()) {
+			case 1 -> (hudWidth - width) / 2.0F;
+			case 2 -> hudWidth - width;
+			default -> 0.0F;
+		};
+	}
+
 	@Listen
 	public void onRender2D(Render2DEvent.Post event) {
 		Font font = ClickGuiModule.font(this.font);
@@ -103,7 +165,7 @@ public class ModOverlay extends Module {
 
 		if (all == null) {
 			all = IllusionClient.MODULES.modules.stream()
-				.filter(module -> module != this && !(module instanceof ProfileModule || module instanceof TagModule))
+				.filter(module -> module != this && !module.hudOnly && !(module instanceof ProfileModule || module instanceof TagModule))
 				.map(Row::new)
 				.toArray(Row[]::new);
 		}
@@ -111,7 +173,7 @@ public class ModOverlay extends Module {
 		rows.clear();
 		for (Row row : all) {
 			Module module = row.module;
-			if (!module.isEnabled()) continue;
+			if (!module.isEnabled() || !module.showInOverlay) continue;
 			if (onlyBoundModules && module.getBind() == 0) continue;
 
 			boolean restyled = row.style != detailsVersion();
@@ -132,16 +194,29 @@ public class ModOverlay extends Module {
 		}
 		if (rows.isEmpty()) return;
 		rows.sort((a, b) -> b.width - a.width);
-		HiddenLayer.begin();
 
-		int right = event.window().getWidth();
 		int height = Math.round(9 * textSize + paddingY * 2.0F);
+		int step = height + Math.round(rowGap);
+		hudWidth = rows.getFirst().width;
+		hudHeight = rows.size() * step - Math.round(rowGap);
+
+		HudElementState state = IllusionClient.HUD.moduleState(this);
+		if (state == null) return;
+
+		HiddenLayer.begin();
+		GlStateManager.pushMatrix();
+		GlStateManager.translatef(state.x * event.window().getWidth(), state.y * event.window().getHeight(), 0.0F);
+		GlStateManager.scalef(state.scale, state.scale, 1.0F);
+		GlStateManager.translatef(anchorOffsetX(), anchorOffsetY(), 0.0F);
 
 		for (int i = 0; i < rows.size(); i++) {
 			Row row = rows.get(i);
 			float radius = i + 1 < rows.size() ? Math.min(rounding, row.width - rows.get(i + 1).width) : rounding;
 			int overhang = (int) Math.ceil(radius);
-			CANVAS.rounded(right - row.width, i * height, row.width + overhang, height, 0.0F, radius, backgroundColor.getRGB());
+			int y = i * step;
+			float rowX = rowX(row.width);
+			CANVAS.rounded(rowX, y, row.width + overhang, height, 0.0F, radius, backgroundColor.getRGB());
+			if (accentBar) CANVAS.rect(horizontalAlign() == 2 ? rowX + row.width - 2.0F : rowX, y, 2, height, textColor.getRGB());
 		}
 		CANVAS.flush();
 
@@ -149,13 +224,15 @@ public class ModOverlay extends Module {
 		GlStateManager.scalef(textSize, textSize, 1.0F);
 		for (int i = 0; i < rows.size(); i++) {
 			Row row = rows.get(i);
-			float x = (right - row.width + paddingX) / textSize;
-			float y = (i * height + paddingY) / textSize + 0.5F;
+			float rowX = rowX(row.width);
+			float x = (rowX + paddingX) / textSize;
+			float y = (i * step + paddingY) / textSize + 0.5F;
 
 			CANVAS.text(row.name, x, y, textColor.getRGB(), LABEL, font);
-			if (row.details != null) CANVAS.text(row.details, x + row.nameWidth + gap, y, detailsColor.getRGB(), LABEL, font);
+			if (row.details != null) CANVAS.text(row.details, x + (row.nameWidth + gap) / textSize, y, detailsColor.getRGB(), LABEL, font);
 		}
 		CANVAS.flush();
+		GlStateManager.popMatrix();
 		GlStateManager.popMatrix();
 
 		GlStateManager.enableBlend();

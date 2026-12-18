@@ -10,6 +10,7 @@ import org.codeberg.illusionclient.event.input.KeyPressEvent;
 import org.codeberg.illusionclient.feature.module.api.Module;
 import org.codeberg.illusionclient.feature.module.client.AntiBot;
 import org.codeberg.illusionclient.feature.module.client.ClickGuiModule;
+import org.codeberg.illusionclient.feature.module.client.KeybindMenuModule;
 import org.codeberg.illusionclient.feature.module.client.GameDetector;
 import org.codeberg.illusionclient.feature.module.client.ObsProof;
 import org.codeberg.illusionclient.feature.module.client.PingFix;
@@ -105,6 +106,7 @@ public final class ModuleManager {
 		return new ObjectArrayList<>(Arrays.asList(
 			new AntiBot(),
 			new ClickGuiModule(),
+			new KeybindMenuModule(),
 			new GameDetector(),
 			new PingFix(),
 			new Tags(),
@@ -187,6 +189,14 @@ public final class ModuleManager {
 		return type.cast(module);
 	}
 
+	public void register(Module module) {
+		if (byType.containsKey(module.getClass())) return;
+
+		modules.add(module);
+		byType.put(module.getClass(), module);
+		version++;
+	}
+
 	@Listen
 	public void onKeyPress(KeyPressEvent event) {
 		if (event.key() == 0) return;
@@ -194,7 +204,7 @@ public final class ModuleManager {
 		if (Minecraft.getInstance().screen != null && event.down()) return;
 
 		for (Module module : List.copyOf(modules)) {
-			if (module.getBind() != event.key()) continue;
+			if (module.hudOnly || module.getBind() != event.key()) continue;
 
 			if (module.isHold()) {
 				if (module.isEnabled() != event.down()) module.toggle();

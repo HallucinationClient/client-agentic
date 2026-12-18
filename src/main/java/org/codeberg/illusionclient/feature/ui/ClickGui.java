@@ -109,7 +109,7 @@ public abstract class ClickGui {
 	public void open() {
 		if (current == this) return;
 		close();
-		if (minecraft.screen == null) minecraft.openScreen(new Host());
+		if (!(minecraft.screen instanceof Host)) minecraft.openScreen(new Host());
 
 		closing = null;
 		current = this;
@@ -144,7 +144,7 @@ public abstract class ClickGui {
 		float progress = shown.value(), zoom = 0.96F + 0.04F * progress;
 		CANVAS.push();
 		CANVAS.alpha(progress);
-		CANVAS.rect(0, 0, width, height, colors().scrim());
+		CANVAS.rect(0, 0, width, height, scrimColor());
 		CANVAS.translate(width * (1.0F - zoom) / 2.0F, height * (1.0F - zoom) / 2.0F);
 		CANVAS.scale(zoom);
 		renderScaled(Mouse.getX() * width / minecraft.width, height - Mouse.getY() * height / minecraft.height - 1, tickDelta);
@@ -180,6 +180,10 @@ public abstract class ClickGui {
 
 	protected boolean capturesBind() {
 		return false;
+	}
+
+	protected int scrimColor() {
+		return colors().scrim();
 	}
 
 	protected abstract void init();
