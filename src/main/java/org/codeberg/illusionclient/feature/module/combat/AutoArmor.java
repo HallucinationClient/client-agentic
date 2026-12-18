@@ -22,6 +22,7 @@ import org.codeberg.illusionclient.feature.module.api.Category;
 import org.codeberg.illusionclient.feature.module.api.Description;
 import org.codeberg.illusionclient.feature.module.api.Module;
 import org.codeberg.illusionclient.feature.module.api.ModuleInfo;
+import org.codeberg.illusionclient.feature.module.api.Recorder;
 import org.codeberg.illusionclient.feature.module.api.SlotSelector;
 import org.codeberg.illusionclient.util.inventory.ClickTimer;
 import org.codeberg.illusionclient.util.inventory.InventoryManager;
@@ -32,7 +33,7 @@ import java.util.Map;
 
 @ModuleInfo(name = "Auto armor", category = Category.COMBAT)
 @Description("Puts on the armor set that protects you the most.")
-public class AutoArmor extends Module {
+public class AutoArmor extends Module implements Recorder.Target {
 	public static final int ARMOR_START = 5;
 	private static final int PIECES = 4;
 	private static final int HOTBAR = 9;
@@ -44,6 +45,7 @@ public class AutoArmor extends Module {
 	private final Minecraft minecraft = Minecraft.getInstance();
 	private final InventoryManager inventory = IllusionClient.INVENTORY;
 	private final ClickTimer timer = new ClickTimer();
+	private final Recorder recorder = new Recorder(this);
 
 	@Section("Inventory")
 	@Description("Spoof opens your inventory without showing it. Open only swaps armor while you have it open.")
@@ -102,14 +104,22 @@ public class AutoArmor extends Module {
 
 	@Override
 	public void onDisable() {
+		recorder.finish();
 		restoreHotbar();
 		queue.clear();
 		timer.reset();
 		hotbarAt = 0L;
 	}
 
+	@Override
+	public void applyRecording(Recorder recorder) {
+		if (!recorder.hasIntervals()) return;
+		delay[0] = Math.max(0.0F, Math.min(recorder.intervalLow(), recorder.intervalHigh()));
+		delay[1] = Math.max(delay[0] + 5.0F, Math.max(recorder.intervalLow(), recorder.intervalHigh()));
+	}
 	@Listen
 	public void onPlayerTick(PlayerTickEvent event) {
+		if (recorder.recording()) return;
 		LocalClientPlayerEntity player = minecraft.player;
 		if (player == null || restoreHotbar()) return;
 

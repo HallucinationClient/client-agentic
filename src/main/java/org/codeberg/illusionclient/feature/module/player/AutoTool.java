@@ -20,11 +20,12 @@ import org.codeberg.illusionclient.feature.module.api.Category;
 import org.codeberg.illusionclient.feature.module.api.Description;
 import org.codeberg.illusionclient.feature.module.api.Module;
 import org.codeberg.illusionclient.feature.module.api.ModuleInfo;
+import org.codeberg.illusionclient.feature.module.api.Recorder;
 import org.codeberg.illusionclient.feature.module.api.SlotSelector;
 
 @ModuleInfo(name = "Auto tool", category = Category.PLAYER)
 @Description("Switches to the best tool when you mine a block.")
-public class AutoTool extends Module {
+public class AutoTool extends Module implements Recorder.Target {
 	private final Minecraft minecraft = Minecraft.getInstance();
 	@Description("How long to mine before switching.")
 	@Slider(value = "Activation time", min = 0.0F, max = 500.0F)
@@ -55,8 +56,10 @@ public class AutoTool extends Module {
 	public boolean sneaking = false;
 
 	private final SlotSelector slotSelector = new SlotSelector();
+	private final Recorder recorder = new Recorder(this);
 	private int countdown;
 	private int toolSlot = -1;
+	private int recordSlot = -1;
 
 	@Override
 	public void onEnable() {
@@ -65,6 +68,7 @@ public class AutoTool extends Module {
 
 	@Override
 	public void onDisable() {
+		recorder.finish();
 		release();
 	}
 
@@ -73,6 +77,14 @@ public class AutoTool extends Module {
 		LocalClientPlayerEntity player = minecraft.player;
 		if (player == null || minecraft.screen != null) return;
 		PlayerInventory inventory = player.inventory;
+
+		if (recorder.recording()) {
+			recorder.observe(target(player) != null);
+			if (recordSlot != -1 && inventory.selectedSlot != recordSlot) recorder.action();
+			recordSlot = inventory.selectedSlot;
+			return;
+		}
+		recordSlot = inventory.selectedSlot;
 
 		if (toolSlot != -1 && inventory.selectedSlot != toolSlot) {
 			toolSlot = -1;
@@ -96,6 +108,11 @@ public class AutoTool extends Module {
 		int best = bestSlot(player, pos);
 		if (best == inventory.selectedSlot || !slotSelector.select(best)) return;
 		toolSlot = best;
+	}
+
+	@Override
+	public void applyRecording(Recorder recorder) {
+		if (recorder.hasActivations()) activationTime = Math.clamp(recorder.averageActivation(), 0.0F, 500.0F);
 	}
 
 	private int bestSlot(LocalClientPlayerEntity player, BlockPos pos) {

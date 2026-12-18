@@ -22,6 +22,7 @@ import org.codeberg.illusionclient.feature.module.api.Category;
 import org.codeberg.illusionclient.feature.module.api.Description;
 import org.codeberg.illusionclient.feature.module.api.Module;
 import org.codeberg.illusionclient.feature.module.api.ModuleInfo;
+import org.codeberg.illusionclient.feature.module.api.Recorder;
 import org.codeberg.illusionclient.util.inventory.ClickTimer;
 import org.codeberg.illusionclient.util.inventory.InventoryManager;
 
@@ -29,7 +30,7 @@ import java.util.List;
 
 @ModuleInfo(name = "Refill", category = Category.PLAYER)
 @Description("Moves soups and potions into your empty hotbar slots when you open your inventory.")
-public class Refill extends Module {
+public class Refill extends Module implements Recorder.Target {
 	private static final int PLAYER_SLOTS = 36;
 	private static final int HOTBAR = 9;
 	private static final int MAX_CLICKS_PER_TICK = 4;
@@ -38,6 +39,7 @@ public class Refill extends Module {
 	private final Minecraft minecraft = Minecraft.getInstance();
 	private final InventoryManager inventory = IllusionClient.INVENTORY;
 	private final ClickTimer timer = new ClickTimer();
+	private final Recorder recorder = new Recorder(this);
 
 	@Description("Refills mushroom stew.")
 	@Check("Soup")
@@ -81,11 +83,17 @@ public class Refill extends Module {
 
 	@Override
 	public void onDisable() {
+		recorder.finish();
 		reset();
 	}
 
+	@Override
+	public void applyRecording(Recorder recorder) {
+		if (recorder.hasIntervals()) speed = Math.clamp(1000.0F / recorder.averageInterval(), 1.0F, 20.0F);
+	}
 	@Listen
 	public void onPlayerTick(PlayerTickEvent event) {
+		if (recorder.recording()) return;
 		LocalClientPlayerEntity player = minecraft.player;
 		if (player == null || !(minecraft.screen instanceof SurvivalInventoryScreen) || !inventory.usable(false, false)) {
 			reset();

@@ -3,16 +3,19 @@ package org.codeberg.illusionclient.feature.module.combat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.living.player.LocalClientPlayerEntity;
 import net.minecraft.client.options.KeyBinding;
+import it.unimi.dsi.fastutil.floats.FloatArrayList;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.living.LivingEntity;
 import net.minecraft.entity.living.mob.monster.Monster;
 import net.minecraft.entity.living.player.PlayerEntity;
+import net.minecraft.network.packet.c2s.play.PlayerInteractEntityC2SPacket;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.HitResult;
 import org.codeberg.illusionclient.IllusionClient;
 import org.codeberg.illusionclient.event.api.Listen;
 import org.codeberg.illusionclient.event.input.InputEvent;
+import org.codeberg.illusionclient.event.network.PacketSendEvent;
 import org.codeberg.illusionclient.event.player.PickEvent;
 import org.codeberg.illusionclient.event.render.Render3DEvent;
 import org.codeberg.illusionclient.event.world.WorldLoadEvent;
@@ -26,6 +29,7 @@ import org.codeberg.illusionclient.feature.module.api.Category;
 import org.codeberg.illusionclient.feature.module.api.Clicker;
 import org.codeberg.illusionclient.feature.module.api.Description;
 import org.codeberg.illusionclient.feature.module.api.ModuleInfo;
+import org.codeberg.illusionclient.feature.module.api.Recorder;
 import org.codeberg.illusionclient.feature.module.api.Module;
 import org.codeberg.illusionclient.feature.module.api.Rotation;
 import org.codeberg.illusionclient.feature.module.client.Weapons;
@@ -43,7 +47,7 @@ import java.util.Set;
 
 @ModuleInfo(name = "Kill aura", category = Category.COMBAT, aliases = {"SilentAura", "MultiAura"})
 @Description("Aims at nearby targets and attacks them.")
-public class KillAura extends Module {
+public class KillAura extends Module implements Recorder.Target {
 	private static final float LEAD_TICKS = 1.0F;
 	private static final float FULL_CIRCLE = 360.0F;
 	private static final double TARGETING_MARGIN = 0.1D;
@@ -123,6 +127,11 @@ public class KillAura extends Module {
 	public float highlightWidth = 2.0F;
 
 	private final Clicker clicker = new Clicker();
+	private final Recorder recorder = new Recorder(this);
+	private final FloatArrayList recordedAimDistances = new FloatArrayList();
+	private final FloatArrayList recordedAttackDistances = new FloatArrayList();
+	private final FloatArrayList recordedSwingDistances = new FloatArrayList();
+	private final FloatArrayList recordedAngles = new FloatArrayList();
 
 	@Section("Conditions")
 	@Description("Only works while you hold the attack key.")
@@ -175,6 +184,7 @@ public class KillAura extends Module {
 
 	@Override
 	public void onDisable() {
+		recorder.finish();
 		reset();
 	}
 
@@ -185,6 +195,10 @@ public class KillAura extends Module {
 
 	@Listen
 	public void onRender3D(Render3DEvent event) {
+		if (recorder.recording()) {
+			clicker.stop();
+			return;
+		}
 		if (minecraft.player != null && target != null && !rotation.silent()) rotation.aim(aimPoint(event.partialTicks()));
 		if (minecraft.player != null && target != null && highlightTarget) renderHighlight(event.partialTicks());
 		if (minecraft.player == null || target == null || !clicker.ready() || CombatUtils.distanceTo(target) > Math.max(effectiveAttack(), effectiveSwing())) {
@@ -209,12 +223,13 @@ public class KillAura extends Module {
 
 	@Listen(priority = 1)
 	public void onPick(PickEvent event) {
-		if (minecraft.player == null || target == null) return;
+		if (recorder.recording() || minecraft.player == null || target == null) return;
 		if (canHit(RotationUtils.look(IllusionClient.ROTATION.sentYaw(), IllusionClient.ROTATION.sentPitch()))) minecraft.crosshairTarget = new HitResult(target);
 	}
 
 	@Listen(priority = -1)
 	public void onPickAttack(PickEvent event) {
+		if (recorder.recording()) return;
 		int presses = clicks;
 		clicks = 0;
 		if (presses == 0 || minecraft.player == null || target == null) return;
@@ -231,14 +246,64 @@ public class KillAura extends Module {
 	}
 
 	@Listen
+	public void onPacketSend(PacketSendEvent event) {
+		if (!recorder.recording() || minecraft.player == null) return;
+		if (!(event.packet() instanceof PlayerInteractEntityC2SPacket packet) || packet.getAction() != PlayerInteractEntityC2SPacket.Action.ATTACK) return;
+		if (!(packet.getInteractTarget(minecraft.world) instanceof PlayerEntity attacked) || !attacked.isAlive()) return;
+
+		float distance = (float) CombatUtils.distanceTo(attacked);
+		recordedAttackDistances.add(distance);
+		recordedSwingDistances.add(distance);
+		recordedAngles.add((float) RotationUtils.angleTo(attacked, minecraft.player.yaw, minecraft.player.pitch));
+	}
+
+	@Listen
 	public void onInput(InputEvent event) {
 		LocalClientPlayerEntity player = minecraft.player;
+		if (recorder.recording()) {
+			if (player != null && minecraft.crosshairTarget != null && minecraft.crosshairTarget.entity instanceof PlayerEntity hovered && hovered.isAlive()) {
+				recordedAimDistances.add((float) CombatUtils.distanceTo(hovered));
+				recordedAngles.add((float) RotationUtils.angleTo(hovered, player.yaw, player.pitch));
+			}
+			target = null;
+			rotation.release();
+			clicker.stop();
+			return;
+		}
 		if (player == null || minecraft.world == null) return;
-
 		clampRanges();
 		target = findTarget(player);
 		if (target != null) rotation.aim(aimPoint(1.0F));
 		else rotation.release();
+	}
+
+	@Override
+	public void applyRecording(Recorder recorder) {
+		if (recordedAimDistances.size() >= 3) aimRange = Math.clamp(max(recordedAimDistances) + 0.1F, 0.5F, 8.0F);
+		if (recordedAttackDistances.size() >= 3) attackRange = Math.clamp(max(recordedAttackDistances) + 0.1F, 0.5F, 6.0F);
+		if (recordedSwingDistances.size() >= 3) swingRange = Math.clamp(max(recordedSwingDistances, attackRange) + 0.1F, 0.5F, 6.0F);
+		if (recordedAngles.size() >= 3) fov = Math.clamp(max(recordedAngles) * 2.0F + 5.0F, 30.0F, 360.0F);
+		if (recorder.hasIntervals()) {
+			clicker.clickPattern = "Jitter";
+			clicker.targetCps = Math.clamp(recorder.cps(), 1.0F, 25.0F);
+			clicker.randomize = true;
+		}
+		if (recorder.hasRotations()) {
+			float speed = Math.clamp(recorder.averageRotationSpeed() * 2.0F, 1.0F, 100.0F);
+			rotation.horizontalSpeed = speed;
+			rotation.verticalSpeed = speed;
+			rotation.acceleration = 100.0F;
+		}
+	}
+
+	private static float max(FloatArrayList values) {
+		float result = 0.0F;
+		for (int i = 0; i < values.size(); i++) result = Math.max(result, values.getFloat(i));
+		return result;
+	}
+
+	private static float max(FloatArrayList values, float fallback) {
+		return values.isEmpty() ? fallback : max(values);
 	}
 
 	private void clampRanges() {

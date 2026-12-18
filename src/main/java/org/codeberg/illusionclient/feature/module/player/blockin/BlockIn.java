@@ -20,6 +20,7 @@ import org.codeberg.illusionclient.feature.module.api.Category;
 import org.codeberg.illusionclient.feature.module.api.Description;
 import org.codeberg.illusionclient.feature.module.api.Mode;
 import org.codeberg.illusionclient.feature.module.api.ModuleInfo;
+import org.codeberg.illusionclient.feature.module.api.Recorder;
 import org.codeberg.illusionclient.feature.module.api.SlotSelector;
 import org.codeberg.illusionclient.feature.module.api.Module;
 import org.codeberg.illusionclient.feature.module.api.Rotation;
@@ -33,7 +34,7 @@ import java.util.Random;
 
 @ModuleInfo(name = "Block in", category = Category.PLAYER)
 @Description("Surrounds you with blocks and a roof, starting on the side facing your opponent.")
-public class BlockIn extends Module {
+public class BlockIn extends Module implements Recorder.Target {
 	private static final double FACE_SPREAD = 0.35D;
 	private static final int MAX_JUMPS = 3;
 	private final Minecraft minecraft = Minecraft.getInstance();
@@ -59,6 +60,7 @@ public class BlockIn extends Module {
 	private int jumps;
 	private final Rotation rotation = new Rotation();
 	private final SlotSelector slotSelector = new SlotSelector();
+	private final Recorder recorder = new Recorder(this);
 
 	public BlockIn() {
 		modes(new Mode<>(this, "Toggle", "Toggle turns itself off once you're blocked in."), new BlockInAuto(this));
@@ -74,6 +76,7 @@ public class BlockIn extends Module {
 
 	@Override
 	public void onDisable() {
+		recorder.finish();
 		if (active) stop();
 		pending = false;
 		rotation.stopRotating();
@@ -86,6 +89,7 @@ public class BlockIn extends Module {
 
 	@Listen
 	public void onInput(InputEvent event) {
+		if (recorder.recording()) return;
 		LocalClientPlayerEntity player = minecraft.player;
 		if (!active && (pending || triggered(player))) {
 			if (findPlacement(player, true)) start(player);
@@ -101,6 +105,15 @@ public class BlockIn extends Module {
 		if (active) rotation.aim(RotationUtils.rotationTo(nextEye(player), aim), aim);
 		else rotation.release();
 		if (mode().name.equals("Toggle") && !pending && !active && !rotation.rotating()) setEnabled(false);
+	}
+
+	@Override
+	public void applyRecording(Recorder recorder) {
+		if (!recorder.hasIntervals()) return;
+
+		placeDelay[0] = Math.max(0.0F, Math.min(recorder.intervalLow(), recorder.intervalHigh()));
+		placeDelay[1] = Math.max(placeDelay[0] + 5.0F, Math.max(recorder.intervalLow(), recorder.intervalHigh()));
+		randomize = true;
 	}
 
 	private boolean triggered(LocalClientPlayerEntity player) {
