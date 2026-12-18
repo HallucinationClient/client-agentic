@@ -3,16 +3,19 @@ package org.codeberg.illusionclient.feature.module.combat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.living.player.LocalClientPlayerEntity;
 import net.minecraft.client.options.KeyBinding;
+import it.unimi.dsi.fastutil.floats.FloatArrayList;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.living.LivingEntity;
 import net.minecraft.entity.living.mob.monster.Monster;
 import net.minecraft.entity.living.player.PlayerEntity;
+import net.minecraft.network.packet.c2s.play.PlayerInteractEntityC2SPacket;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.HitResult;
 import org.codeberg.illusionclient.IllusionClient;
 import org.codeberg.illusionclient.event.api.Listen;
 import org.codeberg.illusionclient.event.input.InputEvent;
+import org.codeberg.illusionclient.event.network.PacketSendEvent;
 import org.codeberg.illusionclient.event.player.PickEvent;
 import org.codeberg.illusionclient.event.render.Render3DEvent;
 import org.codeberg.illusionclient.event.world.WorldLoadEvent;
@@ -125,6 +128,10 @@ public class KillAura extends Module implements Recorder.Target {
 
 	private final Clicker clicker = new Clicker();
 	private final Recorder recorder = new Recorder(this);
+	private final FloatArrayList recordedAimDistances = new FloatArrayList();
+	private final FloatArrayList recordedAttackDistances = new FloatArrayList();
+	private final FloatArrayList recordedSwingDistances = new FloatArrayList();
+	private final FloatArrayList recordedAngles = new FloatArrayList();
 
 	@Section("Conditions")
 	@Description("Only works while you hold the attack key.")
@@ -239,16 +246,31 @@ public class KillAura extends Module implements Recorder.Target {
 	}
 
 	@Listen
+	public void onPacketSend(PacketSendEvent event) {
+		if (!recorder.recording() || minecraft.player == null) return;
+		if (!(event.packet() instanceof PlayerInteractEntityC2SPacket packet) || packet.getAction() != PlayerInteractEntityC2SPacket.Action.ATTACK) return;
+		if (!(packet.getInteractTarget(minecraft.world) instanceof PlayerEntity attacked) || !attacked.isAlive()) return;
+
+		float distance = (float) CombatUtils.distanceTo(attacked);
+		recordedAttackDistances.add(distance);
+		recordedSwingDistances.add(distance);
+		recordedAngles.add((float) RotationUtils.angleTo(attacked, minecraft.player.yaw, minecraft.player.pitch));
+	}
+
+	@Listen
 	public void onInput(InputEvent event) {
+		LocalClientPlayerEntity player = minecraft.player;
 		if (recorder.recording()) {
+			if (player != null && minecraft.crosshairTarget != null && minecraft.crosshairTarget.entity instanceof PlayerEntity hovered && hovered.isAlive()) {
+				recordedAimDistances.add((float) CombatUtils.distanceTo(hovered));
+				recordedAngles.add((float) RotationUtils.angleTo(hovered, player.yaw, player.pitch));
+			}
 			target = null;
 			rotation.release();
 			clicker.stop();
 			return;
 		}
-		LocalClientPlayerEntity player = minecraft.player;
 		if (player == null || minecraft.world == null) return;
-
 		clampRanges();
 		target = findTarget(player);
 		if (target != null) rotation.aim(aimPoint(1.0F));
@@ -257,6 +279,10 @@ public class KillAura extends Module implements Recorder.Target {
 
 	@Override
 	public void applyRecording(Recorder recorder) {
+		if (recordedAimDistances.size() >= 3) aimRange = Math.clamp(max(recordedAimDistances) + 0.1F, 0.5F, 8.0F);
+		if (recordedAttackDistances.size() >= 3) attackRange = Math.clamp(max(recordedAttackDistances) + 0.1F, 0.5F, 6.0F);
+		if (recordedSwingDistances.size() >= 3) swingRange = Math.clamp(max(recordedSwingDistances, attackRange) + 0.1F, 0.5F, 6.0F);
+		if (recordedAngles.size() >= 3) fov = Math.clamp(max(recordedAngles) * 2.0F + 5.0F, 30.0F, 360.0F);
 		if (recorder.hasIntervals()) {
 			clicker.clickPattern = "Jitter";
 			clicker.targetCps = Math.clamp(recorder.cps(), 1.0F, 25.0F);
@@ -268,6 +294,16 @@ public class KillAura extends Module implements Recorder.Target {
 			rotation.verticalSpeed = speed;
 			rotation.acceleration = 100.0F;
 		}
+	}
+
+	private static float max(FloatArrayList values) {
+		float result = 0.0F;
+		for (int i = 0; i < values.size(); i++) result = Math.max(result, values.getFloat(i));
+		return result;
+	}
+
+	private static float max(FloatArrayList values, float fallback) {
+		return values.isEmpty() ? fallback : max(values);
 	}
 
 	private void clampRanges() {
