@@ -21,6 +21,7 @@ import org.codeberg.illusionclient.feature.config.api.Slider;
 import org.codeberg.illusionclient.feature.module.api.Category;
 import org.codeberg.illusionclient.feature.module.api.Description;
 import org.codeberg.illusionclient.feature.module.api.ModuleInfo;
+import org.codeberg.illusionclient.feature.module.api.Recorder;
 import org.codeberg.illusionclient.feature.module.api.Module;
 import org.codeberg.illusionclient.feature.module.api.Rotation;
 import org.codeberg.illusionclient.feature.module.client.Weapons;
@@ -29,7 +30,7 @@ import org.codeberg.illusionclient.util.RotationUtils;
 
 @ModuleInfo(name = "Aim assist", category = Category.COMBAT)
 @Description("Moves your crosshair onto players.")
-public class AimAssist extends Module {
+public class AimAssist extends Module implements Recorder.Target {
 	private static final float PREDICT_TICKS = 3.0F;
 	private static final float RESIST_LIMIT = 15.0F;
 	private static final float RESIST_DECAY = 30.0F;
@@ -38,6 +39,7 @@ public class AimAssist extends Module {
 	private static final double ATTACK_REACH = 3.0D;
 	private final Minecraft minecraft = Minecraft.getInstance();
 	private final Rotation rotation = new Rotation();
+	private final Recorder recorder = new Recorder(this);
 
 	@Section("Aim")
 	@Description("Pulls horizontal aim toward your crosshair. 0 is center.")
@@ -156,6 +158,7 @@ public class AimAssist extends Module {
 
 	@Override
 	public void onDisable() {
+		recorder.finish();
 		target = null;
 		rotation.stopRotating();
 	}
@@ -168,6 +171,7 @@ public class AimAssist extends Module {
 
 	@Listen
 	public void onInput(InputEvent event) {
+		if (recorder.recording()) return;
 		LocalClientPlayerEntity player = minecraft.player;
 		if (player == null) return;
 
@@ -189,9 +193,20 @@ public class AimAssist extends Module {
 		}, point);
 	}
 
+	@Override
+	public void applyRecording(Recorder recorder) {
+		if (!recorder.hasRotations()) return;
+
+		float speed = Math.clamp(recorder.averageRotationSpeed() * 2.0F, 1.0F, 100.0F);
+		rotation.horizontalSpeed = speed;
+		rotation.verticalSpeed = speed;
+		rotation.acceleration = 100.0F;
+		if (recorder.hasRotations()) randomization = Math.clamp(recorder.rotationJitter(), 0.0F, 100.0F);
+	}
+
 	@Listen(priority = 1)
 	public void onPick(PickEvent event) {
-		if (minecraft.player == null || target == null || !rotation.silent()) return;
+		if (recorder.recording() || minecraft.player == null || target == null || !rotation.silent()) return;
 
 		Vec3d look = RotationUtils.look(IllusionClient.ROTATION.sentYaw(), IllusionClient.ROTATION.sentPitch());
 		if (CombatUtils.isHovered(target, look, ATTACK_REACH, TARGETING_MARGIN)) minecraft.crosshairTarget = new HitResult(target);
@@ -199,6 +214,10 @@ public class AimAssist extends Module {
 
 	@Listen
 	public void onRender3D(Render3DEvent event) {
+		if (recorder.recording()) {
+			rotation.release();
+			return;
+		}
 		float delta = event.delta();
 
 		if (IllusionClient.INPUT.held(minecraft.options.attackKey)) lastClick = System.currentTimeMillis();

@@ -51,6 +51,7 @@ import org.codeberg.illusionclient.feature.module.api.Category;
 import org.codeberg.illusionclient.feature.module.api.Description;
 import org.codeberg.illusionclient.feature.module.api.Module;
 import org.codeberg.illusionclient.feature.module.api.ModuleInfo;
+import org.codeberg.illusionclient.feature.module.api.Recorder;
 import org.codeberg.illusionclient.feature.module.combat.AutoArmor;
 import org.codeberg.illusionclient.util.inventory.ClickTimer;
 import org.codeberg.illusionclient.util.inventory.InventoryManager;
@@ -60,7 +61,7 @@ import java.util.Map;
 
 @ModuleInfo(name = "Inventory cleaner", category = Category.PLAYER)
 @Description("Drops junk and worse gear, merges stacks and sorts your hotbar.")
-public class InventoryCleaner extends Module {
+public class InventoryCleaner extends Module implements Recorder.Target {
 	private static final int PLAYER_SLOTS = 36;
 	private static final int HOTBAR = 9;
 	private static final int MAX_CLICKS_PER_TICK = 4;
@@ -74,6 +75,7 @@ public class InventoryCleaner extends Module {
 	private final Minecraft minecraft = Minecraft.getInstance();
 	private final InventoryManager inventory = IllusionClient.INVENTORY;
 	private final ClickTimer timer = new ClickTimer();
+	private final Recorder recorder = new Recorder(this);
 
 	@Section("Inventory")
 	@Description("Spoof opens your inventory without showing it. Open only cleans while you have it open.")
@@ -188,6 +190,7 @@ public class InventoryCleaner extends Module {
 
 	@Override
 	public void onDisable() {
+		recorder.finish();
 		finish();
 	}
 
@@ -195,8 +198,15 @@ public class InventoryCleaner extends Module {
 		return SLOT_KINDS;
 	}
 
+	@Override
+	public void applyRecording(Recorder recorder) {
+		if (!recorder.hasIntervals()) return;
+		delay[0] = Math.max(0.0F, Math.min(recorder.intervalLow(), recorder.intervalHigh()));
+		delay[1] = Math.max(delay[0] + 5.0F, Math.max(recorder.intervalLow(), recorder.intervalHigh()));
+	}
 	@Listen
 	public void onPlayerTick(PlayerTickEvent event) {
+		if (recorder.recording()) return;
 		LocalClientPlayerEntity player = minecraft.player;
 		if (player == null) return;
 		if (!inventory.usable(mode.equals("Spoof"), stopWhileMoving && mergeSlot == -1)) {

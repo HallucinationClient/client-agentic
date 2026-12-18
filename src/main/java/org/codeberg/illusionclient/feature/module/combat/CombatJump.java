@@ -17,6 +17,7 @@ import org.codeberg.illusionclient.feature.module.api.Category;
 import org.codeberg.illusionclient.feature.module.api.Description;
 import org.codeberg.illusionclient.feature.module.api.Module;
 import org.codeberg.illusionclient.feature.module.api.ModuleInfo;
+import org.codeberg.illusionclient.feature.module.api.Recorder;
 import org.codeberg.illusionclient.feature.module.client.Weapons;
 import org.codeberg.illusionclient.util.CombatUtils;
 import org.codeberg.illusionclient.util.RotationUtils;
@@ -24,10 +25,18 @@ import org.codeberg.illusionclient.util.SimulatedPlayer;
 
 @ModuleInfo(name = "Combat jump", category = Category.COMBAT)
 @Description("Jumps into fights and times jumps in trades so your hits land first and as criticals.")
-public class CombatJump extends Module {
+public class CombatJump extends Module implements Recorder.Target {
 	private static final double REACH = 3.0D;
 	private static final double TARGET_FOV = 70.0D;
 	private final Minecraft minecraft = Minecraft.getInstance();
+	private final Recorder recorder = new Recorder(this);
+
+	@Description("Waits this long after the jump condition before jumping. Recording copies your own attack-to-jump timing.")
+	@Slider(value = "Jump delay (ms)", min = 0.0F, max = 300.0F)
+	public float jumpDelay = 0.0F;
+
+	private long pendingJumpAt;
+	private boolean pendingJump;
 
 	@Section("Engage")
 	@Description("Jumps toward a target before a trade so you arrive at the edge of your reach with momentum.")
@@ -72,8 +81,23 @@ public class CombatJump extends Module {
 	@Check("Weapons only")
 	public boolean weaponsOnly = true;
 
+	@Override
+	public void onDisable() {
+		recorder.finish();
+		pendingJump = false;
+	}
+
+	@Override
+	public void applyRecording(Recorder recorder) {
+		if (recorder.hasJumpDelays()) jumpDelay = Math.clamp(recorder.averageJumpDelay(), 0.0F, 300.0F);
+	}
+
 	@Listen
 	public void onInput(InputEvent event) {
+		if (recorder.recording()) {
+			pendingJump = false;
+			return;
+		}
 		LocalClientPlayerEntity player = minecraft.player;
 		if (player == null || minecraft.world == null || !conditionsMet(player)) return;
 
@@ -81,8 +105,23 @@ public class CombatJump extends Module {
 		if (target == null) return;
 
 		int hittableIn = IllusionClient.COMBAT.ticksUntilDamageable(target);
-		if (trade && hittableIn > 0 ? shouldTradeJump(player, target, hittableIn) : engage && shouldEngageJump(player, target)) {
+		boolean jump = trade && hittableIn > 0 ? shouldTradeJump(player, target, hittableIn) : engage && shouldEngageJump(player, target);
+		if (!jump) {
+			pendingJump = false;
+			return;
+		}
+		if (jumpDelay <= 0.0F) {
 			IllusionClient.INPUT.client.jump = true;
+			pendingJump = false;
+			return;
+		}
+		long now = System.currentTimeMillis();
+		if (!pendingJump) {
+			pendingJump = true;
+			pendingJumpAt = now + (long) jumpDelay;
+		} else if (now >= pendingJumpAt) {
+			IllusionClient.INPUT.client.jump = true;
+			pendingJump = false;
 		}
 	}
 

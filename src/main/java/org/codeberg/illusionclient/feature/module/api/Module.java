@@ -95,7 +95,7 @@ public abstract class Module {
 	}
 
 	private static Object part(Object owner, Field field) {
-		if (field.getType() != Rotation.class && field.getType() != Clicker.class && field.getType() != SlotSelector.class) return null;
+		if (field.getType() != Rotation.class && field.getType() != Clicker.class && field.getType() != SlotSelector.class && field.getType() != Recorder.class) return null;
 		try {
 			field.setAccessible(true);
 			return field.get(owner);

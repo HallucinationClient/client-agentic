@@ -26,6 +26,7 @@ import org.codeberg.illusionclient.feature.module.api.Category;
 import org.codeberg.illusionclient.feature.module.api.Clicker;
 import org.codeberg.illusionclient.feature.module.api.Description;
 import org.codeberg.illusionclient.feature.module.api.ModuleInfo;
+import org.codeberg.illusionclient.feature.module.api.Recorder;
 import org.codeberg.illusionclient.feature.module.api.Module;
 import org.codeberg.illusionclient.feature.module.api.Rotation;
 import org.codeberg.illusionclient.feature.module.client.Weapons;
@@ -43,7 +44,7 @@ import java.util.Set;
 
 @ModuleInfo(name = "Kill aura", category = Category.COMBAT, aliases = {"SilentAura", "MultiAura"})
 @Description("Aims at nearby targets and attacks them.")
-public class KillAura extends Module {
+public class KillAura extends Module implements Recorder.Target {
 	private static final float LEAD_TICKS = 1.0F;
 	private static final float FULL_CIRCLE = 360.0F;
 	private static final double TARGETING_MARGIN = 0.1D;
@@ -123,6 +124,7 @@ public class KillAura extends Module {
 	public float highlightWidth = 2.0F;
 
 	private final Clicker clicker = new Clicker();
+	private final Recorder recorder = new Recorder(this);
 
 	@Section("Conditions")
 	@Description("Only works while you hold the attack key.")
@@ -175,6 +177,7 @@ public class KillAura extends Module {
 
 	@Override
 	public void onDisable() {
+		recorder.finish();
 		reset();
 	}
 
@@ -185,6 +188,10 @@ public class KillAura extends Module {
 
 	@Listen
 	public void onRender3D(Render3DEvent event) {
+		if (recorder.recording()) {
+			clicker.stop();
+			return;
+		}
 		if (minecraft.player != null && target != null && !rotation.silent()) rotation.aim(aimPoint(event.partialTicks()));
 		if (minecraft.player != null && target != null && highlightTarget) renderHighlight(event.partialTicks());
 		if (minecraft.player == null || target == null || !clicker.ready() || CombatUtils.distanceTo(target) > Math.max(effectiveAttack(), effectiveSwing())) {
@@ -209,12 +216,13 @@ public class KillAura extends Module {
 
 	@Listen(priority = 1)
 	public void onPick(PickEvent event) {
-		if (minecraft.player == null || target == null) return;
+		if (recorder.recording() || minecraft.player == null || target == null) return;
 		if (canHit(RotationUtils.look(IllusionClient.ROTATION.sentYaw(), IllusionClient.ROTATION.sentPitch()))) minecraft.crosshairTarget = new HitResult(target);
 	}
 
 	@Listen(priority = -1)
 	public void onPickAttack(PickEvent event) {
+		if (recorder.recording()) return;
 		int presses = clicks;
 		clicks = 0;
 		if (presses == 0 || minecraft.player == null || target == null) return;
@@ -232,6 +240,12 @@ public class KillAura extends Module {
 
 	@Listen
 	public void onInput(InputEvent event) {
+		if (recorder.recording()) {
+			target = null;
+			rotation.release();
+			clicker.stop();
+			return;
+		}
 		LocalClientPlayerEntity player = minecraft.player;
 		if (player == null || minecraft.world == null) return;
 
@@ -239,6 +253,21 @@ public class KillAura extends Module {
 		target = findTarget(player);
 		if (target != null) rotation.aim(aimPoint(1.0F));
 		else rotation.release();
+	}
+
+	@Override
+	public void applyRecording(Recorder recorder) {
+		if (recorder.hasIntervals()) {
+			clicker.clickPattern = "Jitter";
+			clicker.targetCps = Math.clamp(recorder.cps(), 1.0F, 25.0F);
+			clicker.randomize = true;
+		}
+		if (recorder.hasRotations()) {
+			float speed = Math.clamp(recorder.averageRotationSpeed() * 2.0F, 1.0F, 100.0F);
+			rotation.horizontalSpeed = speed;
+			rotation.verticalSpeed = speed;
+			rotation.acceleration = 100.0F;
+		}
 	}
 
 	private void clampRanges() {

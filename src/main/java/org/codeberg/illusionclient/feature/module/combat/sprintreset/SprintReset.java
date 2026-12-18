@@ -21,17 +21,20 @@ import org.codeberg.illusionclient.feature.module.api.Category;
 import org.codeberg.illusionclient.feature.module.api.Description;
 import org.codeberg.illusionclient.feature.module.api.Module;
 import org.codeberg.illusionclient.feature.module.api.ModuleInfo;
+import org.codeberg.illusionclient.feature.module.api.Recorder;
 import org.codeberg.illusionclient.feature.module.client.AttackDelay;
 import org.codeberg.illusionclient.feature.module.client.Weapons;
 import org.codeberg.illusionclient.util.CombatUtils;
 import org.codeberg.illusionclient.util.MoveUtils;
 import org.codeberg.illusionclient.util.input.InputState;
 
+import it.unimi.dsi.fastutil.floats.FloatArrayList;
+
 import java.util.Random;
 
 @ModuleInfo(name = "Sprint reset", category = Category.COMBAT)
 @Description("Resets your sprint after a hit so the next one deals full knockback.")
-public class SprintReset extends Module {
+public class SprintReset extends Module implements Recorder.Target {
 	private static final int HITTABLE_TICKS = 10;
 	private static final int TRADE_TICKS = 10;
 	private static final int EQUAL_TRADE_TICKS = 2;
@@ -54,6 +57,12 @@ public class SprintReset extends Module {
 	private static final float MIN_APPROACHING = 0.5F;
 	private final Minecraft minecraft = Minecraft.getInstance();
 	private final Random random = new Random();
+	private final Recorder recorder = new Recorder(this);
+	private final FloatArrayList recordedDelays = new FloatArrayList();
+	private final FloatArrayList recordedDurations = new FloatArrayList();
+	private long recordedHitAt;
+	private long recordedStopAt;
+	private boolean recordedWasSprinting;
 
 	@Description("Varies the delay and duration.")
 	@Check("Randomize")
@@ -94,12 +103,50 @@ public class SprintReset extends Module {
 
 	@Override
 	public void onDisable() {
+		recorder.finish();
+		recordedDelays.clear();
+		recordedDurations.clear();
+		recordedHitAt = recordedStopAt = 0L;
 		reset();
 	}
 
 	@Listen
 	public void onWorldLoad(WorldLoadEvent event) {
 		reset();
+	}
+
+	@Override
+	public void applyRecording(Recorder recorder) {
+		if (recordedDelays.size() >= 3) {
+			float delay = average(recordedDelays, 100.0F);
+			if (mode() instanceof SprintResetTap tap) tap.delayAfterAttack = Math.clamp(delay, 0.0F, 500.0F);
+		}
+		if (recordedDurations.size() >= 3) {
+			float duration = average(recordedDurations, 50.0F);
+			if (mode() instanceof SprintResetTap tap) tap.stopDuration = Math.clamp(duration, 50.0F, 500.0F);
+			if (mode() instanceof SprintResetDynamic dynamic) dynamic.stopDuration = Math.clamp(duration, 50.0F, 300.0F);
+		}
+	}
+
+	private void trackRecording(LocalClientPlayerEntity player) {
+		long now = System.currentTimeMillis();
+		boolean sprinting = player.isSprinting();
+		if (recordedWasSprinting && !sprinting && recordedHitAt != 0L) {
+			recordedDelays.add((float) Math.clamp(now - recordedHitAt, 0L, 500L));
+			recordedHitAt = 0L;
+			recordedStopAt = now;
+		} else if (!recordedWasSprinting && sprinting && recordedStopAt != 0L) {
+			recordedDurations.add((float) Math.clamp(now - recordedStopAt, 50L, 500L));
+			recordedStopAt = 0L;
+		}
+		recordedWasSprinting = sprinting;
+	}
+
+	private static float average(FloatArrayList values, float fallback) {
+		if (values.isEmpty()) return fallback;
+		float total = 0.0F;
+		for (int i = 0; i < values.size(); i++) total += values.getFloat(i);
+		return total / values.size();
 	}
 
 	@Listen
@@ -109,6 +156,10 @@ public class SprintReset extends Module {
 		if (!(event.packet() instanceof PlayerInteractEntityC2SPacket packet)) return;
 		if (packet.getAction() != PlayerInteractEntityC2SPacket.Action.ATTACK) return;
 		if (!(packet.getInteractTarget(minecraft.world) instanceof PlayerEntity attacked) || !CombatUtils.isTarget(attacked)) return;
+		if (recorder.recording()) {
+			recordedHitAt = System.currentTimeMillis();
+			return;
+		}
 		if (weaponsOnly && !Weapons.isHolding(player)) return;
 		if (!IllusionClient.COMBAT.landed(attacked)) return;
 
@@ -158,9 +209,15 @@ public class SprintReset extends Module {
 
 	@Listen
 	public void onInput(InputEvent event) {
-		ticks++;
 		LocalClientPlayerEntity player = minecraft.player;
-		boolean playing = player != null && minecraft.screen == null;
+		if (player == null) return;
+		if (recorder.recording()) {
+			trackRecording(player);
+			return;
+		}
+		recordedWasSprinting = player.isSprinting();
+		ticks++;
+		boolean playing = minecraft.screen == null;
 		boolean resetting = playing && active();
 		MoveUtils.setSprintBlocked(resetting);
 		InputState client = IllusionClient.INPUT.client;
