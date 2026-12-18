@@ -1,5 +1,6 @@
 package org.codeberg.illusionclient.feature.module.client;
 
+import org.codeberg.illusionclient.IllusionClient;
 import org.codeberg.illusionclient.feature.config.api.Check;
 import org.codeberg.illusionclient.feature.config.api.ColorPicker;
 import org.codeberg.illusionclient.feature.config.api.Combo;
@@ -59,6 +60,10 @@ public class ClickGuiModule extends Module {
 	@ColorPicker("Color")
 	public Color color = new Color(41, 227, 143);
 
+	@Description("Hides options most people don't need to tweak.")
+	@Check("Novice mode")
+	public boolean noviceMode = false;
+
 	@SuppressWarnings("removal")
 	private FramesGui frames;
 	private PanelGui panel;
@@ -100,6 +105,10 @@ public class ClickGuiModule extends Module {
 
 	public int scale() {
 		return scale.equals("Game") ? 0 : scale.charAt(0) - '0';
+	}
+
+	public static boolean novice() {
+		return IllusionClient.MODULES.get(ClickGuiModule.class).noviceMode;
 	}
 
 	@Override
