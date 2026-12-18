@@ -29,10 +29,13 @@ public class KeybindMenu extends ClickGui {
 	private final List<Module> modules = new ArrayList<>();
 	private final List<KeyHit> hits = new ArrayList<>();
 	private final Scroll pickerScroll = new Scroll(CANVAS);
+	private final Scroll bindScroll = new Scroll(CANVAS);
 	private int version = -1;
 	private int x, y;
 	private Integer selectedKey;
+	private boolean adding;
 	private String search = "";
+	private int addX, addY, addWidth, addHeight;
 
 	private record Key(int code, String label, float weight) {
 	}
@@ -147,10 +150,11 @@ public class KeybindMenu extends ClickGui {
 		CANVAS.shadow(x, y + 2, panelWidth(), panelHeight(), 8.0F, 8.0F, colors().shadow());
 		CANVAS.rounded(x, y, panelWidth(), panelHeight(), 8.0F, colors().surface());
 		CANVAS.text("Keybinds", x + PAD, CANVAS.textY(y, TITLE, LABEL), colors().text(), LABEL);
-		CANVAS.text("Click a key to bind modules, right-click to clear it.", x + PAD + 70, CANVAS.textY(y, TITLE, BODY), colors().muted(), BODY);
+		CANVAS.text("Click a key to see its binds, right-click to clear it.", x + PAD + 70, CANVAS.textY(y, TITLE, BODY), colors().muted(), BODY);
 
 		if (selectedKey == null) renderKeyboard(mouseX, mouseY);
-		else renderPicker(mouseX, mouseY);
+		else if (adding) renderPicker(mouseX, mouseY);
+		else renderDetail(mouseX, mouseY);
 	}
 
 	private void renderKeyboard(int mouseX, int mouseY) {
@@ -181,22 +185,65 @@ public class KeybindMenu extends ClickGui {
 			for (Key key : row) {
 				int keyWidth = Math.round(unitWidth * key.weight);
 				boolean hovered = mouseX >= left && mouseX < left + keyWidth && mouseY >= keyY && mouseY < keyY + keyHeight;
-				CANVAS.rounded(left, keyY, keyWidth, keyHeight, 3.0F, hovered ? colors().containerHigh() : colors().container());
-
 				List<Module> bound = bound(key.code);
+				int background = bound.isEmpty() ? hovered ? colors().containerHigh() : colors().container() : hovered ? colors().primaryContainerHover() : colors().accent();
+				CANVAS.rounded(left, keyY, keyWidth, keyHeight, 3.0F, background);
+
 				if (bound.isEmpty()) {
 					CANVAS.text(CANVAS.ellipsize(key.label, keyWidth - 4, BODY), left + 2, CANVAS.textY(keyY, keyHeight, BODY), colors().faint(), BODY);
 				} else {
 					for (int i = 0; i < Math.min(2, bound.size()); i++) {
 						Module module = bound.get(i);
-						CANVAS.text(CANVAS.ellipsize(module.label(), keyWidth - 4, BODY), left + 2, keyY + 2 + i * 9, module.isEnabled() ? colors().text() : colors().muted(), BODY);
+						CANVAS.text(CANVAS.ellipsize(module.label(), keyWidth - 4, BODY), left + 2, keyY + 2 + i * 9, colors().onAccent(), BODY);
 					}
-					if (bound.size() > 2) CANVAS.textRight("+" + (bound.size() - 2), left + keyWidth - 2, keyY + keyHeight - 9, colors().faint(), BODY);
+					if (bound.size() > 2) CANVAS.textRight("+" + (bound.size() - 2), left + keyWidth - 2, keyY + keyHeight - 9, colors().onAccent(), BODY);
 				}
 				hits.add(new KeyHit(Math.round(left), keyY, keyWidth, keyHeight, key.code));
 				left += keyWidth + GAP;
 			}
 		}
+	}
+
+	private void renderDetail(int mouseX, int mouseY) {
+		int left = x + PAD;
+		int top = contentTop();
+		int width = panelWidth() - PAD * 2;
+		int height = contentHeight();
+		CANVAS.rounded(left, top, width, height, 5.0F, colors().container());
+
+		CANVAS.text("Key " + keyName(selectedKey), left + 8, top + 7, colors().text(), LABEL);
+		CANVAS.textRight("X", left + width - 12, top + 7, colors().muted(), LABEL);
+
+		addX = left + 8;
+		addY = top + 24;
+		addWidth = 92;
+		addHeight = 18;
+		boolean addHovered = mouseX >= addX && mouseX < addX + addWidth && mouseY >= addY && mouseY < addY + addHeight;
+		CANVAS.rounded(addX, addY, addWidth, addHeight, 3.0F, addHovered ? colors().primaryContainerHover() : colors().primaryContainer());
+		CANVAS.text("+ Add module", addX + 7, CANVAS.textY(addY, addHeight, BODY), colors().onPrimaryContainer(), BODY);
+
+		List<Module> bound = bound(selectedKey);
+		int listTop = top + 48;
+		int listHeight = height - 54;
+		bindScroll.bounds(bound.size() * PICKER_ROW, listHeight);
+		int offset = bindScroll.offset();
+		CANVAS.push();
+		CANVAS.clip(left + 8, listTop, width - 16, listHeight);
+		if (bound.isEmpty()) {
+			CANVAS.text("No modules bound to this key yet.", left + 12, listTop + 4, colors().faint(), BODY);
+		}
+		for (int i = 0; i < bound.size(); i++) {
+			Module module = bound.get(i);
+			int rowY = listTop - offset + i * PICKER_ROW;
+			if (rowY + PICKER_ROW < listTop || rowY > listTop + listHeight) continue;
+			boolean hovered = mouseX >= left + 8 && mouseX < left + width - 8 && mouseY >= rowY && mouseY < rowY + PICKER_ROW;
+			if (hovered) CANVAS.rounded(left + 8, rowY, width - 16, PICKER_ROW - 2, 3.0F, colors().containerHigh());
+			CANVAS.text(CANVAS.ellipsize(module.label(), width - 60, BODY), left + 12, CANVAS.textY(rowY, PICKER_ROW - 2, BODY), module.isEnabled() ? colors().text() : colors().muted(), BODY);
+			CANVAS.textRight("x", left + width - 14, CANVAS.textY(rowY, PICKER_ROW - 2, BODY), colors().faint(), BODY);
+		}
+		CANVAS.flush();
+		CANVAS.pop();
+		bindScroll.render(left + width - 10, listTop, mouseX, mouseY);
 	}
 
 	private void renderPicker(int mouseX, int mouseY) {
@@ -206,7 +253,8 @@ public class KeybindMenu extends ClickGui {
 		int height = contentHeight();
 		CANVAS.rounded(left, top, width, height, 5.0F, colors().container());
 
-		CANVAS.text("Bind " + keyName(selectedKey), left + 8, top + 7, colors().text(), LABEL);
+		CANVAS.text("<", left + 8, top + 7, colors().muted(), LABEL);
+		CANVAS.text("Add module to " + keyName(selectedKey), left + 24, top + 7, colors().text(), LABEL);
 		CANVAS.textRight("X", left + width - 12, top + 7, colors().muted(), LABEL);
 
 		CANVAS.rounded(left + 8, top + 22, width - 16, 18, 3.0F, colors().surface());
@@ -254,25 +302,62 @@ public class KeybindMenu extends ClickGui {
 	@Override
 	protected void mouseClicked(int mouseX, int mouseY, int button) {
 		if (selectedKey != null) {
-			if (pickerScroll.mouseClicked(mouseX, mouseY)) return;
-
 			int left = x + PAD;
 			int top = contentTop();
 			int width = panelWidth() - PAD * 2;
 			int height = contentHeight();
+			if (adding) {
+				if (pickerScroll.mouseClicked(mouseX, mouseY)) return;
+
+				if (mouseX >= left + width - 24 && mouseX < left + width && mouseY >= top && mouseY < top + 22) {
+					selectedKey = null;
+					adding = false;
+					return;
+				}
+				if (mouseX >= left + 4 && mouseX < left + 20 && mouseY >= top && mouseY < top + 22) {
+					adding = false;
+					search = "";
+					return;
+				}
+				if (mouseX < left + 8 || mouseX >= left + width - 8 || mouseY < top + 46 || mouseY >= top + height) return;
+
+				int index = (mouseY - (top + 46) + pickerScroll.offset()) / PICKER_ROW;
+				List<Module> filtered = filtered();
+				if (index < 0 || index >= filtered.size()) return;
+
+				Module module = filtered.get(index);
+				module.setBind(module.getBind() == selectedKey ? Keyboard.KEY_NONE : selectedKey);
+				IllusionClient.CONFIG.edited(IllusionClient.MODULES.get(ClickGuiModule.class));
+				adding = false;
+				search = "";
+				pickerScroll.reset();
+				return;
+			}
+
 			if (mouseX >= left + width - 24 && mouseX < left + width && mouseY >= top && mouseY < top + 22) {
 				selectedKey = null;
 				return;
 			}
-			if (mouseX < left + 8 || mouseX >= left + width - 8 || mouseY < top + 46 || mouseY >= top + height) return;
+			if (mouseX >= addX && mouseX < addX + addWidth && mouseY >= addY && mouseY < addY + addHeight) {
+				adding = true;
+				search = "";
+				pickerScroll.reset();
+				return;
+			}
 
-			int index = (mouseY - (top + 46) + pickerScroll.offset()) / PICKER_ROW;
-			List<Module> filtered = filtered();
-			if (index < 0 || index >= filtered.size()) return;
-
-			Module module = filtered.get(index);
-			module.setBind(module.getBind() == selectedKey ? Keyboard.KEY_NONE : selectedKey);
-			IllusionClient.CONFIG.edited(IllusionClient.MODULES.get(ClickGuiModule.class));
+			List<Module> bound = bound(selectedKey);
+			int listTop = top + 48;
+			int listHeight = height - 54;
+			if (bindScroll.mouseClicked(mouseX, mouseY)) return;
+			if (mouseX >= left + 8 && mouseX < left + width - 8 && mouseY >= listTop && mouseY < listTop + listHeight) {
+				int index = (mouseY - listTop + bindScroll.offset()) / PICKER_ROW;
+				if (index < 0 || index >= bound.size()) return;
+				if (mouseX >= left + width - 30) {
+					Module module = bound.get(index);
+					module.setBind(Keyboard.KEY_NONE);
+					IllusionClient.CONFIG.edited(IllusionClient.MODULES.get(ClickGuiModule.class));
+				}
+			}
 			return;
 		}
 
@@ -283,8 +368,9 @@ public class KeybindMenu extends ClickGui {
 				IllusionClient.CONFIG.edited(IllusionClient.MODULES.get(ClickGuiModule.class));
 			} else {
 				selectedKey = hit.code;
+				adding = false;
 				search = "";
-				pickerScroll.reset();
+				bindScroll.reset();
 			}
 			return;
 		}
@@ -297,15 +383,21 @@ public class KeybindMenu extends ClickGui {
 
 	@Override
 	protected void scrolled(int mouseX, int direction) {
-		if (selectedKey != null) pickerScroll.scroll(-direction * PICKER_ROW * 3);
+		if (selectedKey == null) return;
+		if (adding) pickerScroll.scroll(-direction * PICKER_ROW * 3);
+		else bindScroll.scroll(-direction * PICKER_ROW * 3);
 	}
 
 	@Override
 	protected void keyPressed(char chr, int key) {
 		if (selectedKey != null) {
-			if (key == Keyboard.KEY_ESCAPE) selectedKey = null;
-			else if (key == Keyboard.KEY_BACK) search = search.isEmpty() ? "" : search.substring(0, search.length() - 1);
-			else if (chr >= 32 && chr != 127) search += chr;
+			if (adding) {
+				if (key == Keyboard.KEY_ESCAPE) {
+					adding = false;
+					search = "";
+				} else if (key == Keyboard.KEY_BACK) search = search.isEmpty() ? "" : search.substring(0, search.length() - 1);
+				else if (chr >= 32 && chr != 127) search += chr;
+			} else if (key == Keyboard.KEY_ESCAPE) selectedKey = null;
 			return;
 		}
 		if (key == Keyboard.KEY_ESCAPE) close();
@@ -314,6 +406,7 @@ public class KeybindMenu extends ClickGui {
 	@Override
 	protected void removed() {
 		selectedKey = null;
+		adding = false;
 		search = "";
 	}
 }

@@ -46,6 +46,7 @@ public class HudEditor extends ClickGui {
 	private boolean editing;
 	private boolean minimized;
 	private String editBuffer = "";
+	private int themeIndex;
 
 	public HudEditor() {
 		instance = this;
@@ -63,6 +64,7 @@ public class HudEditor extends ClickGui {
 	@Override
 	public void open() {
 		IllusionClient.HUD.reloadJson();
+		IllusionClient.HUD.reloadThemes();
 		selected = null;
 		optionScroll.reset();
 		super.open();
@@ -126,6 +128,10 @@ public class HudEditor extends ClickGui {
 
 	private int addButtonY() {
 		return height - PAD - SETTING * 2 - 6;
+	}
+
+	private int themeY() {
+		return height - PAD - SETTING * 3 - 12;
 	}
 
 	private int reloadY() {
@@ -208,6 +214,12 @@ public class HudEditor extends ClickGui {
 			CANVAS.rounded(panelRight() - 18, y + 6, 6, 6, 3.0F, elementEnabled(element, state) ? colors().primary() : colors().faint());
 		}
 
+		String[] themes = IllusionClient.HUD.themes();
+		String theme = themes.length == 0 ? "No HUD themes" : "Theme: " + themes[Math.floorMod(themeIndex, themes.length)];
+		int themeWidth = PANEL - 16;
+		int saveWidth = 54;
+		button(PAD + 6, themeY(), themeWidth - saveWidth - 4, CANVAS.ellipsize(theme, themeWidth - saveWidth - 16, LABEL));
+		button(PAD + 10 + themeWidth - saveWidth, themeY(), saveWidth, "Save");
 		button(PAD + 6, addButtonY(), (PANEL - 16) / 2, "+ Text");
 		button(PAD + 10 + (PANEL - 16) / 2, addButtonY(), (PANEL - 16) / 2, "Custom");
 		button(PAD + 6, reloadY(), PANEL - 12, "Reload addons");
@@ -362,6 +374,22 @@ public class HudEditor extends ClickGui {
 				selected = element;
 				optionScroll.reset();
 			}
+			return;
+		}
+
+		String[] themes = IllusionClient.HUD.themes();
+		int themeWidth = PANEL - 16;
+		int saveWidth = 54;
+		if (inside(mouseX, mouseY, PAD + 6, themeY(), themeWidth - saveWidth - 4, SETTING)) {
+			if (themes.length > 0) {
+				themeIndex = (themeIndex + 1) % themes.length;
+				IllusionClient.HUD.applyTheme(themes[themeIndex]);
+			}
+			return;
+		}
+
+		if (inside(mouseX, mouseY, PAD + 10 + themeWidth - saveWidth, themeY(), saveWidth, SETTING)) {
+			IllusionClient.HUD.saveTheme("custom");
 			return;
 		}
 

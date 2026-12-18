@@ -57,8 +57,8 @@ public class ClickGuiModule extends Module {
 	@Combo(value = "Setting case", options = {"Headline", "Sentence", "Lowercase", "Uppercase"})
 	public String settingCase = "Headline";
 
-	@Description("Dark and Light are built in. Any other name is a theme file from config/illusion/themes.")
-	@Combo(value = "Theme", source = "themes")
+	@Description("Dark and Light are built in. Any other name is a palette file from config/illusion/palettes.")
+	@Combo(value = "GUI palette", source = "themes")
 	public String theme = "Dark";
 
 	@Description("The accent color of this menu.")

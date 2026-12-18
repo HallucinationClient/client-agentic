@@ -1,6 +1,6 @@
 # Illusion addons
 
-An addon is a separate Fabric mod that depends on Illusion. Addons can register modules, HUD elements and ClickGUI themes.
+An addon is a separate Fabric mod that depends on Illusion. Addons can register modules, HUD elements and ClickGUI palettes.
 
 ## Loading
 
@@ -81,9 +81,13 @@ Position, scale and enabled state are managed by Illusion and stored in `config/
 
 `save` and `load` receive the element's own settings object, so addons can persist extra fields there.
 
-## Themes
+## HUD themes
 
-`context.registerTheme(name, factory)` adds a name to the ClickGUI theme list. The factory receives the accent color picked in the ClickGUI and returns a `org.codeberg.illusionclient.ui.Palette`. Returning `null` falls back to the default dark theme. Files in `config/illusion/themes/<name>.json` override the built-in dark palette without an addon; fields match the `Palette` record, in hex or decimal.
+HUD themes are complete HUD profiles stored in `config/illusion/themes/<name>.json`. Each file uses the same shape as `config/illusion/hud.json`: element ids mapped to `x`, `y`, `scale`, `enabled` and `settings`. The HUD editor's Theme button cycles through them and applies the selected profile; Save writes the current layout to `custom.json`.
+
+## ClickGUI palettes
+
+`context.registerTheme(name, factory)` adds a name to the ClickGUI palette list. The factory receives the accent color picked in the ClickGUI and returns a `org.codeberg.illusionclient.ui.Palette`. Returning `null` falls back to the default dark palette. Files in `config/illusion/palettes/<name>.json` override the built-in dark palette without an addon; fields match the `Palette` record, in hex or decimal.
 
 ## JSON HUD elements
 

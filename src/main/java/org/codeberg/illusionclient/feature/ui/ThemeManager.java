@@ -20,7 +20,7 @@ import java.util.function.IntFunction;
 
 public final class ThemeManager {
 	private static final String[] BUILT_IN = {"Dark", "Light"};
-	private static final Path DIR = FabricLoader.getInstance().getConfigDir().resolve(IllusionClient.ID).resolve("themes");
+	private static final Path DIR = FabricLoader.getInstance().getConfigDir().resolve(IllusionClient.ID).resolve("palettes");
 	private static Palette palette;
 	private static String paletteName;
 	private static int paletteAccent, paletteSeed;

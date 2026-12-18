@@ -32,6 +32,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -43,11 +44,13 @@ public final class HudManager {
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	private final Path file = FabricLoader.getInstance().getConfigDir().resolve(IllusionClient.ID).resolve("hud.json");
 	private final Path addons = FabricLoader.getInstance().getConfigDir().resolve(IllusionClient.ID).resolve("addons");
+	private final Path themes = FabricLoader.getInstance().getConfigDir().resolve(IllusionClient.ID).resolve("themes");
 	private final List<HudElement> elements = new ObjectArrayList<>();
 	private final List<JsonHudElement> jsonElements = new ObjectArrayList<>();
 	private final Reference2ObjectMap<HudElement, HudElementState> states = new Reference2ObjectOpenHashMap<>();
 	private final HudTargets targets = new HudTargets();
 	private JsonObject layout = new JsonObject();
+	private String[] themeNames;
 
 	public HudManager() {
 		load();
@@ -188,6 +191,21 @@ public final class HudManager {
 	}
 
 	public synchronized void save() {
+		JsonObject root = snapshot();
+		Path temp = file.resolveSibling(file.getFileName() + ".tmp");
+		try {
+			Files.createDirectories(file.getParent());
+			try (Writer writer = Files.newBufferedWriter(temp, StandardCharsets.UTF_8)) {
+				GSON.toJson(root, writer);
+			}
+			Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
+			layout = root;
+		} catch (IOException e) {
+			IllusionClient.LOGGER.error("Failed to save {}", file, e);
+		}
+	}
+
+	public JsonObject snapshot() {
 		JsonObject root = new JsonObject();
 		for (HudElement element : elements) {
 			HudElementState state = state(element);
@@ -201,18 +219,78 @@ public final class HudManager {
 			entry.add("settings", settings);
 			root.add(element.id(), entry);
 		}
+		return root;
+	}
 
-		Path temp = file.resolveSibling(file.getFileName() + ".tmp");
-		try {
-			Files.createDirectories(file.getParent());
-			try (Writer writer = Files.newBufferedWriter(temp, StandardCharsets.UTF_8)) {
-				GSON.toJson(root, writer);
-			}
-			Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
-			layout = root;
-		} catch (IOException e) {
-			IllusionClient.LOGGER.error("Failed to save {}", file, e);
+	public String[] themes() {
+		if (themeNames != null) return themeNames;
+		List<String> names = new ArrayList<>();
+		try (var files = Files.list(themes)) {
+			files.map(path -> path.getFileName().toString())
+				.filter(name -> name.endsWith(".json"))
+				.map(name -> name.substring(0, name.length() - 5))
+				.filter(name -> isProfile(themes.resolve(name + ".json")))
+				.sorted(String.CASE_INSENSITIVE_ORDER)
+				.forEach(names::add);
+		} catch (IOException _) {
 		}
+		themeNames = names.toArray(String[]::new);
+		return themeNames;
+	}
+
+	public void reloadThemes() {
+		themeNames = null;
+	}
+
+	public boolean applyTheme(String name) {
+		Path theme = themes.resolve(name + ".json");
+		if (!Files.exists(theme)) return false;
+		try (Reader reader = Files.newBufferedReader(theme, StandardCharsets.UTF_8)) {
+			JsonElement parsed = JsonParser.parseReader(reader);
+			if (!parsed.isJsonObject()) return false;
+			JsonObject root = parsed.getAsJsonObject();
+			if (!isProfileObject(root)) return false;
+			for (HudElement element : elements) {
+				if (root.get(element.id()) instanceof JsonObject entry) read(element, state(element), entry);
+			}
+			save();
+			return true;
+		} catch (IOException | RuntimeException e) {
+			IllusionClient.LOGGER.error("Failed to load HUD theme {}", theme, e);
+			return false;
+		}
+	}
+
+	public boolean saveTheme(String name) {
+		Path theme = themes.resolve(name + ".json");
+		try {
+			Files.createDirectories(themes);
+			try (Writer writer = Files.newBufferedWriter(theme, StandardCharsets.UTF_8)) {
+				GSON.toJson(snapshot(), writer);
+			}
+			themeNames = null;
+			return true;
+		} catch (IOException e) {
+			IllusionClient.LOGGER.error("Failed to save HUD theme {}", theme, e);
+			return false;
+		}
+	}
+
+	private static boolean isProfile(Path path) {
+		try (Reader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
+			JsonElement parsed = JsonParser.parseReader(reader);
+			return parsed.isJsonObject() && isProfileObject(parsed.getAsJsonObject());
+		} catch (IOException | RuntimeException _) {
+			return false;
+		}
+	}
+
+	private static boolean isProfileObject(JsonObject root) {
+		for (String key : root.keySet()) {
+			if (!(root.get(key) instanceof JsonObject entry)) continue;
+			if (entry.has("x") || entry.has("y") || entry.has("scale") || entry.has("enabled") || entry.has("settings")) return true;
+		}
+		return false;
 	}
 
 	private void read(HudElement element, HudElementState state, JsonObject entry) {
