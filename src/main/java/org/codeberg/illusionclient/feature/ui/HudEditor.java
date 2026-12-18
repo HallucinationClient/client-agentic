@@ -134,6 +134,10 @@ public class HudEditor extends ClickGui {
 		return height - PAD - SETTING * 3 - 12;
 	}
 
+	private int listBottom() {
+		return themeY() - 4;
+	}
+
 	private int reloadY() {
 		return height - PAD - SETTING;
 	}
@@ -205,9 +209,10 @@ public class HudEditor extends ClickGui {
 
 		List<HudElement> elements = elements();
 		for (int i = 0; i < elements.size(); i++) {
+			int y = rowY(i);
+			if (y + ROW > listBottom()) break;
 			HudElement element = elements.get(i);
 			HudElementState state = state(element);
-			int y = rowY(i);
 			boolean isSelected = element == selected;
 			CANVAS.rounded(PAD + 6, y, PANEL - 12, ROW, 4.0F, isSelected ? colors().primaryContainer() : colors().container());
 			CANVAS.text(element.name(), PAD + 12, CANVAS.textY(y, ROW, LABEL), isSelected ? colors().onPrimaryContainer() : colors().text(), LABEL);
@@ -351,8 +356,6 @@ public class HudEditor extends ClickGui {
 			return;
 		}
 
-		if (startDrag(mouseX, mouseY)) return;
-
 		if (inside(mouseX, mouseY, panelRight() - 20, PAD + 6, 14, 14)) {
 			minimized = true;
 			dragging = null;
@@ -362,7 +365,7 @@ public class HudEditor extends ClickGui {
 		List<HudElement> elements = elements();
 		for (int i = 0; i < elements.size(); i++) {
 			int y = rowY(i);
-			if (!inside(mouseX, mouseY, PAD + 6, y, PANEL - 12, ROW)) continue;
+			if (y + ROW > listBottom() || !inside(mouseX, mouseY, PAD + 6, y, PANEL - 12, ROW)) continue;
 
 			HudElement element = elements.get(i);
 			HudElementState state = state(element);
@@ -409,6 +412,10 @@ public class HudEditor extends ClickGui {
 			optionScroll.reset();
 			return;
 		}
+
+		boolean overPanel = inside(mouseX, mouseY, PAD, PAD, PANEL, height - PAD * 2)
+			|| inside(mouseX, mouseY, settingsLeft(), PAD, settingsWidth(), height - PAD * 2);
+		if (!overPanel && startDrag(mouseX, mouseY)) return;
 
 		if (selected == null) return;
 		HudElementState state = state(selected);

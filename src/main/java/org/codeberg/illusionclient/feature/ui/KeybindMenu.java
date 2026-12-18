@@ -189,15 +189,8 @@ public class KeybindMenu extends ClickGui {
 				int background = bound.isEmpty() ? hovered ? colors().containerHigh() : colors().container() : hovered ? colors().primaryContainerHover() : colors().accent();
 				CANVAS.rounded(left, keyY, keyWidth, keyHeight, 3.0F, background);
 
-				if (bound.isEmpty()) {
-					CANVAS.text(CANVAS.ellipsize(key.label, keyWidth - 4, BODY), left + 2, CANVAS.textY(keyY, keyHeight, BODY), colors().faint(), BODY);
-				} else {
-					for (int i = 0; i < Math.min(2, bound.size()); i++) {
-						Module module = bound.get(i);
-						CANVAS.text(CANVAS.ellipsize(module.label(), keyWidth - 4, BODY), left + 2, keyY + 2 + i * 9, colors().onAccent(), BODY);
-					}
-					if (bound.size() > 2) CANVAS.textRight("+" + (bound.size() - 2), left + keyWidth - 2, keyY + keyHeight - 9, colors().onAccent(), BODY);
-				}
+				int textColor = bound.isEmpty() ? colors().faint() : colors().onAccent();
+				CANVAS.text(CANVAS.ellipsize(key.label, keyWidth - 4, BODY), left + 2, CANVAS.textY(keyY, keyHeight, BODY), textColor, BODY);
 				hits.add(new KeyHit(Math.round(left), keyY, keyWidth, keyHeight, key.code));
 				left += keyWidth + GAP;
 			}
