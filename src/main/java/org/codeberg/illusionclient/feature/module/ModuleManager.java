@@ -46,6 +46,7 @@ import org.codeberg.illusionclient.feature.module.movement.KeepSprint;
 import org.codeberg.illusionclient.feature.module.movement.nojumpdelay.NoJumpDelay;
 import org.codeberg.illusionclient.feature.module.movement.noslow.NoSlow;
 import org.codeberg.illusionclient.feature.module.movement.NullMove;
+import org.codeberg.illusionclient.feature.module.movement.Scaffold;
 import org.codeberg.illusionclient.feature.module.movement.speed.Speed;
 import org.codeberg.illusionclient.feature.module.movement.Sprint;
 import org.codeberg.illusionclient.feature.module.movement.Timer;
@@ -138,6 +139,7 @@ public final class ModuleManager {
 			new NoJumpDelay(),
 			new NoSlow(),
 			new NullMove(),
+			new Scaffold(),
 			new Speed(),
 			new Sprint(),
 			new Timer(),
