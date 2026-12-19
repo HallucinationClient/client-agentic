@@ -455,7 +455,7 @@ public class PanelGui extends ClickGui {
 		hudButtonWidth = CANVAS.width(hudLabel, LABEL) + 16;
 		hudButtonHeight = 18;
 		hudButtonX = left + width - hudButtonWidth;
-		hudButtonY = top + 1;
+		hudButtonY = top + 24;
 		CANVAS.rounded(hudButtonX, hudButtonY, hudButtonWidth, hudButtonHeight, 9.0F, colors().primaryContainer());
 		CANVAS.text(hudLabel, hudButtonX + 8, CANVAS.textY(hudButtonY, hudButtonHeight, LABEL), colors().onPrimaryContainer(), LABEL);
 		exit();
@@ -483,9 +483,9 @@ public class PanelGui extends ClickGui {
 		if (changed(6, ping)) stats[6] = ping < 0 ? "Offline" : ping + " ms";
 
 		enter(2);
-		CANVAS.text("Session", left, top + 36, colors().text(), LABEL);
+		CANVAS.text("Session", left, top + 52, colors().text(), LABEL);
 		exit();
-		int rowY = top + 50;
+		int rowY = top + 66;
 		for (int i = 0; i < stats.length; i++) {
 			enter(i + 3);
 			float topRadius = i == 0 ? Component.RADIUS : 0.0F;

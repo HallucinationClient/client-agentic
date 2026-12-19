@@ -53,6 +53,10 @@ public class CustomElementCreator extends ClickGui {
 		boolean isMeta() {
 			return target == null;
 		}
+
+		boolean same(Field other) {
+			return other != null && key.equals(other.key) && target == other.target;
+		}
 	}
 
 	public CustomElementCreator() {
@@ -179,7 +183,7 @@ public class CustomElementCreator extends ClickGui {
 
 	private void drawField(Field field, int mouseX, int mouseY) {
 		boolean hovered = inside(mouseX, mouseY, field.x(), field.y(), field.width(), FIELD);
-		boolean active = editing == field;
+		boolean active = editing != null && editing.same(field);
 		CANVAS.rounded(field.x(), field.y(), field.width(), FIELD, 3.0F, active ? colors().primaryContainer() : hovered ? colors().containerHigh() : colors().container());
 		String value = fieldValue(field);
 		String shown = active ? editBuffer + "_" : value;
@@ -391,6 +395,47 @@ public class CustomElementCreator extends ClickGui {
 		return root;
 	}
 
+	private static void setProperty(JsonObject target, String key, String value) {
+		JsonElement current = target.get(key);
+		boolean number = current != null && current.isJsonPrimitive() && current.getAsJsonPrimitive().isNumber();
+		boolean bool = current != null && current.isJsonPrimitive() && current.getAsJsonPrimitive().isBoolean();
+
+		if (value.isEmpty()) {
+			target.remove(key);
+			return;
+		}
+		if (!number && !bool) {
+			number = isNumberKey(key);
+			bool = isBooleanKey(key);
+		}
+
+		if (bool) {
+			target.addProperty(key, Boolean.parseBoolean(value));
+		} else if (number) {
+			try {
+				target.addProperty(key, Float.parseFloat(value));
+			} catch (NumberFormatException _) {
+				target.addProperty(key, value);
+			}
+		} else {
+			target.addProperty(key, value);
+		}
+	}
+
+	private static boolean isNumberKey(String key) {
+		return switch (key) {
+			case "x", "y", "width", "height", "radius", "size", "spacing", "scale", "yaw", "pitch", "min", "max" -> true;
+			default -> false;
+		};
+	}
+
+	private static boolean isBooleanKey(String key) {
+		return switch (key) {
+			case "hat", "hurt_tint", "trail", "absorption" -> true;
+			default -> false;
+		};
+	}
+
 	private static float number(String value, float fallback) {
 		try {
 			return Float.parseFloat(value);
@@ -405,10 +450,8 @@ public class CustomElementCreator extends ClickGui {
 		editing = null;
 		if (field.isMeta()) {
 			meta.put(field.key(), editBuffer);
-		} else if (editBuffer.isEmpty()) {
-			field.target().remove(field.key());
 		} else {
-			field.target().addProperty(field.key(), editBuffer);
+			setProperty(field.target(), field.key(), editBuffer);
 		}
 	}
 

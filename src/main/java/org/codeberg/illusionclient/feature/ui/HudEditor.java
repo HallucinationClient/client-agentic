@@ -40,6 +40,7 @@ public class HudEditor extends ClickGui {
 	private final Reference2ObjectMap<HudElement, List<Component>> options = new Reference2ObjectOpenHashMap<>();
 	private final List<Component> visibleOptions = new ObjectArrayList<>();
 	private final Scroll optionScroll = new Scroll(CANVAS);
+	private final Scroll elementScroll = new Scroll(CANVAS);
 	private HudElement selected;
 	private HudElement dragging;
 	private float dragX, dragY;
@@ -67,6 +68,7 @@ public class HudEditor extends ClickGui {
 		IllusionClient.HUD.reloadThemes();
 		selected = null;
 		optionScroll.reset();
+		elementScroll.reset();
 		super.open();
 	}
 
@@ -138,6 +140,10 @@ public class HudEditor extends ClickGui {
 		return themeY() - 4;
 	}
 
+	private int listHeight() {
+		return listBottom() - listTop();
+	}
+
 	private int reloadY() {
 		return height - PAD - SETTING;
 	}
@@ -187,7 +193,7 @@ public class HudEditor extends ClickGui {
 			visibleOptions.clear();
 			renderTab();
 		} else {
-			renderPanel();
+			renderPanel(mouseX, mouseY);
 			renderSettings(mouseX, mouseY);
 		}
 		renderElements(mouseX, mouseY);
@@ -198,7 +204,7 @@ public class HudEditor extends ClickGui {
 		CANVAS.text("HUD", PAD + 8, CANVAS.textY(PAD, 18, LABEL), colors().text(), LABEL);
 	}
 
-	private void renderPanel() {
+	private void renderPanel(int mouseX, int mouseY) {
 		CANVAS.shadow(PAD, PAD + 2, PANEL, height - PAD * 2, 8.0F, 8.0F, colors().shadow());
 		CANVAS.rounded(PAD, PAD, PANEL, height - PAD * 2, 8.0F, colors().surface());
 		CANVAS.text("HUD editor", PAD * 2, PAD + 8, colors().text(), LABEL);
@@ -208,9 +214,15 @@ public class HudEditor extends ClickGui {
 		CANVAS.text("-", panelRight() - 15, CANVAS.textY(PAD + 6, 14, LABEL), colors().muted(), LABEL);
 
 		List<HudElement> elements = elements();
+		int listTop = listTop();
+		int listHeight = listHeight();
+		elementScroll.bounds(elements.size() * ROW, listHeight);
+		int offset = elementScroll.offset();
+		CANVAS.push();
+		CANVAS.clip(PAD + 6, listTop, PANEL - 12, listHeight);
 		for (int i = 0; i < elements.size(); i++) {
-			int y = rowY(i);
-			if (y + ROW > listBottom()) break;
+			int y = listTop - offset + i * ROW;
+			if (y + ROW <= listTop || y >= listTop + listHeight) continue;
 			HudElement element = elements.get(i);
 			HudElementState state = state(element);
 			boolean isSelected = element == selected;
@@ -218,6 +230,9 @@ public class HudEditor extends ClickGui {
 			CANVAS.text(element.name(), PAD + 12, CANVAS.textY(y, ROW, LABEL), isSelected ? colors().onPrimaryContainer() : colors().text(), LABEL);
 			CANVAS.rounded(panelRight() - 18, y + 6, 6, 6, 3.0F, elementEnabled(element, state) ? colors().primary() : colors().faint());
 		}
+		CANVAS.flush();
+		CANVAS.pop();
+		elementScroll.render(panelRight() - 9, listTop, mouseX, mouseY);
 
 		String[] themes = IllusionClient.HUD.themes();
 		String theme = themes.length == 0 ? "No HUD themes" : "Theme: " + themes[Math.floorMod(themeIndex, themes.length)];
@@ -363,11 +378,14 @@ public class HudEditor extends ClickGui {
 		}
 
 		List<HudElement> elements = elements();
-		for (int i = 0; i < elements.size(); i++) {
-			int y = rowY(i);
-			if (y + ROW > listBottom() || !inside(mouseX, mouseY, PAD + 6, y, PANEL - 12, ROW)) continue;
+		int listTop = listTop();
+		int listHeight = listHeight();
+		if (inside(mouseX, mouseY, PAD + 6, listTop, PANEL - 12, listHeight)) {
+			if (elementScroll.mouseClicked(mouseX, mouseY)) return;
 
-			HudElement element = elements.get(i);
+			int index = (mouseY - listTop + elementScroll.offset()) / ROW;
+			if (index < 0 || index >= elements.size()) return;
+			HudElement element = elements.get(index);
 			HudElementState state = state(element);
 			if (mouseX >= panelRight() - 24) {
 				if (element instanceof ModuleHudElement module) module.module().toggle();
@@ -538,6 +556,10 @@ public class HudEditor extends ClickGui {
 
 	@Override
 	protected void scrolled(int mouseX, int direction) {
+		if (!minimized && mouseX >= PAD + 6 && mouseX < panelRight() - 6) {
+			elementScroll.scroll(-direction * ROW * 3);
+			return;
+		}
 		if (!minimized && selectedModule() != null && mouseX >= settingsLeft() && mouseX < settingsRight()) {
 			optionScroll.scroll(-direction * 20);
 			return;
